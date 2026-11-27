@@ -1,0 +1,15 @@
+[package]
+name = "brierbook"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Correlation-discounted LMSR prediction market and Bayesian Truth Serum aggregator"
+readme = "../../README.md"
+keywords = ["forecasting", "lmsr", "scoring-rules", "bayesian-truth-serum", "aggregation"]
+categories = ["mathematics", "science", "algorithms"]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0"
