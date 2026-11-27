@@ -5,6 +5,29 @@
 //! residual-correlation-discounted log-odds LMSR equilibrium, settles bankrolls with strictly
 //! proper scoring rules (`brier`, `log`), and implements Prelec (2004) Bayesian Truth Serum
 //! (`score_bts`) for unverifiable multi-choice questions.
+//!
+//! # Quickstart
+//!
+//! ```rust
+//! use std::collections::BTreeMap;
+//! use brierbook::{score_bts, Market, ScoringRule};
+//!
+//! let judges = vec!["llm_a".into(), "llm_b".into(), "fast_cal".into()];
+//! let mut market = Market::new(judges, 100.0, 50.0, 0.25, 1.0, 10.0, 1.0, ScoringRule::Brier).unwrap();
+//!
+//! let preds = BTreeMap::from([
+//!     ("llm_a".into(), 0.85),
+//!     ("llm_b".into(), 0.84),
+//!     ("fast_cal".into(), 0.20),
+//! ]);
+//! let quote = market.quote("m1", &preds).unwrap();
+//! assert!(quote.p_market > 0.0 && quote.p_market < 1.0);
+//! let report = market.settle("m1", 0).unwrap();
+//! assert_eq!(report.outcome, 0);
+//!
+//! let bts = score_bts(&[0, 0, 1], &[vec![0.9, 0.1], vec![0.9, 0.1], vec![0.67, 0.33]]).unwrap();
+//! assert_eq!(bts.winning_option, 1);
+//! ```
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::str::FromStr;

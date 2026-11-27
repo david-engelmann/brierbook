@@ -1,36 +1,88 @@
+<div align="center">
+
+![brierbook — Correlation-Discounted LMSR & Truth Serum](./assets/banner.jpg)
+
 # brierbook
 
-Correlation-discounted LMSR forecasting market and Prelec (2004) Bayesian Truth Serum aggregator in pure Rust (`brierbook`) with Python bindings (`PyO3` + `maturin`).
+**Sybil-resistant multi-judge forecasting markets, correlation discounting, and Bayesian Truth Serum for LLM councils.**
 
-## Mathematical Model
+[![Crates.io](https://img.shields.io/crates/v/brierbook.svg?style=flat-square&logo=rust)](https://crates.io/crates/brierbook)
+[![PyPI](https://img.shields.io/pypi/v/brierbook.svg?style=flat-square&logo=python&logoColor=white)](https://pypi.org/project/brierbook/)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20(abi3)-3776AB?style=flat-square&logo=python&logoColor=white)](https://pypi.org/project/brierbook/)
+[![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-10B981?style=flat-square&logo=rust)](./crates/brierbook/src/lib.rs)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8B5CF6?style=flat-square)](./LICENSE)
 
-### 1. Correlation-Discounted LMSR Consensus & Proper Settlement
+[**Quickstart**](#quickstart) · [**Money Shot & Benchmarks**](#benchmark-5-judge-council-under-shared-blind-spots) · [**Mathematical Spec**](#mathematical-specification) · [**API Reference**](#api-reference) · [**Agent Economics Suite**](#the-agent-economics-suite)
 
-Across settled binary markets $y_m \in \{0, 1\}$, `brierbook` records judge residuals $r_{i,m} = p_{i,m} - y_m$ and shrinks pairwise Pearson correlations across jointly observed markets $n_{ij}$ toward zero:
+</div>
 
-$$\hat{\rho}_{ij} = \frac{n_{ij}}{n_{ij} + \kappa}\operatorname{corr}(r_i, r_j), \qquad \hat{\rho}_{ii} = 1$$
+---
 
-For active judges $i \in A$ with bankrolls $B_i > 0$ and normalized shares $u_i = B_i / \sum_{k \in A} B_k$:
+## Why `brierbook` Exists
 
-$$w_i = \frac{B_i}{1 + \gamma \sum_{j \in A, j \ne i} \max(0, \hat{\rho}_{ij})}, \qquad N_{\text{eff}} = \frac{1}{\sum_{i, j \in A} u_i u_j \max(0, \hat{\rho}_{ij})}$$
+Condorcet's Jury Theorem assumes voters make **independent** errors. Multi-agent LLM judge councils violate that assumption constantly: three prompt variants or fine-tunes from overlapping pretraining corpora share systematic blind spots ($\hat{\rho} \to 0.99$) and routinely outvote a single calibrated verifier 3-to-1 under `majority_vote` or equal averaging.
 
-Clipping forecasts to $[\epsilon, 1 - \epsilon]$ ($\epsilon = 10^{-6}$), the wealth-and-correlation-weighted log-odds LMSR equilibrium is
+Named after Glenn **Brier**'s (1950) strictly proper scoring rule and Robin Hanson's **LMSR** market orderbook, `brierbook` tracks online empirical-Bayes shrunk residual correlations across settled markets, collapses correlated clone weights ($N_{\text{eff}}$), compounds calibrated judges' bankrolls via strictly proper Brier/Log settlement, and provides Dražen Prelec's (2004) **Bayesian Truth Serum** (`score_bts`) to surface "surprisingly common" minority expert answers when ground truth is unavailable.
 
-$$\theta^* = \frac{\sum_{i \in A} w_i \operatorname{logit}(p_i)}{\sum_{i \in A} w_i}, \qquad p_{\text{market}} = \sigma(\theta^*), \qquad C(q) = b \ln(e^{q_1/b} + e^{q_0/b})$$
+![brierbook council vs majority vote money shot](./assets/money-shot.svg)
 
-Upon settlement on $y \in \{0, 1\}$, judges are scored by a strictly proper rule (`"brier"`: $-(p_i - y)^2$; `"log"`: $y\ln p_i + (1-y)\ln(1-p_i)$) and bankrolls update multiplicatively via $B_i \leftarrow \max\!\big(B_{\text{floor}},\, B_i \exp(\eta (s_i - \bar{s}))\big)$.
+---
 
-### 2. Prelec (2004) Bayesian Truth Serum (`score_bts`)
+## Live Terminal Session
 
-For $N$ judges endorsing discrete option $c_r \in \{0, \dots, K-1\}$ alongside peer predictions $y^r \in \Delta^{K-1}$:
+![brierbook live terminal session](./assets/demo.svg)
 
-$$\bar{x}_k = \frac{\#\{r : c_r = k\} + \epsilon}{N + K\epsilon}, \qquad \tilde{y}_k = \exp\!\left(\frac{1}{N}\sum_{r=1}^N \ln y^r_k\right), \qquad \bar{y}_k = \frac{\tilde{y}_k}{\sum_j \tilde{y}_j}$$
+---
 
-$$S^r = \underbrace{\ln\!\left(\frac{\bar{x}_{c_r}}{\bar{y}_{c_r}}\right)}_{I^r} + \underbrace{\sum_{k=0}^{K-1} \bar{x}_k \ln\!\left(\frac{y^r_k}{\bar{x}_k}\right)}_{P^r}$$
+## Installation
 
-Options are ranked by mean $S^r$ among judges endorsing each option, recovering "surprisingly common" expert minorities without ground truth.
+### Python (`PyPI` — prebuilt `abi3` wheels)
 
-## Usage
+```bash
+pip install brierbook
+# or with uv:
+uv add brierbook
+```
+
+### Rust (`crates.io` — zero Python dependencies)
+
+```bash
+cargo add brierbook
+```
+
+---
+
+## Quickstart
+
+### Python
+
+```python
+from brierbook import Market, score_bts
+
+# 1. Persistent correlation-discounted LMSR forecasting market
+market = Market(
+    judges=["llm_a", "llm_b", "llm_c", "fast_cal", "det_signal"],
+    kelly_fraction=0.25,
+    corr_penalty=1.0,
+    shrinkage_k=10.0,
+    scoring_rule="brier",
+)
+
+quote = market.quote("pr_482", {
+    "llm_a": 0.88, "llm_b": 0.87, "llm_c": 0.89,
+    "fast_cal": 0.22, "det_signal": 0.10,
+})
+print(quote.p_market, quote.effective_n, quote.weights)
+
+report = market.settle("pr_482", outcome=0)
+
+# 2. Label-free Prelec (2004) Bayesian Truth Serum
+bts = score_bts(
+    reports=[0, 0, 0, 0, 1],
+    peer_predictions=[[0.95, 0.05]] * 4 + [[0.80, 0.20]],
+)
+assert bts.winning_option == 1  # minority expert wins ("surprisingly common")
+```
 
 ### Rust
 
@@ -38,35 +90,83 @@ Options are ranked by mean $S^r$ among judges endorsing each option, recovering 
 use std::collections::BTreeMap;
 use brierbook::{score_bts, Market, ScoringRule};
 
-let judges = vec!["llm_a".into(), "llm_b".into(), "fast_cal".into()];
-let mut market = Market::new(judges, 100.0, 50.0, 0.25, 1.0, 10.0, 1.0, ScoringRule::Brier)?;
+fn main() -> Result<(), brierbook::BrierbookError> {
+    let judges = vec!["llm_a".into(), "llm_b".into(), "fast_cal".into()];
+    let mut market = Market::new(judges, 100.0, 50.0, 0.25, 1.0, 10.0, 1.0, ScoringRule::Brier)?;
 
-let preds = BTreeMap::from([
-    ("llm_a".into(), 0.85),
-    ("llm_b".into(), 0.84),
-    ("fast_cal".into(), 0.25),
-]);
-let consensus = market.quote("m1", &preds)?;
-let report = market.settle("m1", 0)?;
+    let preds = BTreeMap::from([
+        ("llm_a".into(), 0.85),
+        ("llm_b".into(), 0.84),
+        ("fast_cal".into(), 0.25),
+    ]);
+    let consensus = market.quote("m1", &preds)?;
+    let _report = market.settle("m1", 0)?;
+    assert!(consensus.effective_n <= 3.0);
 
-let bts = score_bts(&[0, 0, 1], &[vec![0.9, 0.1], vec![0.9, 0.1], vec![0.67, 0.33]])?;
+    let bts = score_bts(&[0, 0, 1], &[vec![0.9, 0.1], vec![0.9, 0.1], vec![0.67, 0.33]])?;
+    assert_eq!(bts.winning_option, 1);
+    Ok(())
+}
 ```
 
-### Python
+---
 
-```python
-from brierbook import Market, score_bts
+## Architecture & Aggregation Pipeline
 
-market = Market(["llm_a", "llm_b", "fast_cal"], scoring_rule="brier")
-consensus = market.quote("m1", {"llm_a": 0.85, "llm_b": 0.84, "fast_cal": 0.25})
-report = market.settle("m1", 0)
-
-bts = score_bts([0, 0, 1], [[0.9, 0.1], [0.9, 0.1], [0.67, 0.33]])
+```mermaid
+flowchart LR
+    P["Judge Forecasts p_i ∈ [0, 1]<br/>+ Active Bankrolls B_i"] --> CORR["Shrunk Residual Correlation Matrix<br/>ρ̂_ij = (n_ij / (n_ij + κ)) corr(r_i, r_j)"]
+    CORR --> DISC["Correlation-Discounted Weights<br/>w_i = B_i / (1 + γ Σ max(0, ρ̂_ij))"]
+    DISC --> LMSR["Log-Odds LMSR Equilibrium<br/>p_market = σ(Σ w_i logit(p_i) / Σ w_i)"]
+    LMSR --> SET["Proper Settlement (Brier / Log)<br/>B_i ← max(B_floor, B_i exp(η(s_i - s̄)))"]
+    SET --> CORR
 ```
 
-## Benchmark (`benchmarks/bench_council_vs_majority.py`)
+---
 
-Measured across 600 trials with a 5-judge council (3 strongly correlated judges sharing a blind spot + 1 calibrated fast judge + 1 deterministic signal):
+## Mathematical Specification
+
+### 1. Correlation-Discounted LMSR Consensus & Proper Settlement
+
+On settled binary outcome $y_m \in \{0, 1\}$, judge residuals $r_{i,m} = p_{i,m} - y_m$ update online Welford co-moments shrunk toward zero across jointly observed markets $n_{ij}$:
+
+$$\hat{\rho}_{ij} = \frac{n_{ij}}{n_{ij} + \kappa}\operatorname{corr}(r_i, r_j), \qquad \hat{\rho}_{ii} = 1$$
+
+For active judges $i \in A$ with bankroll shares $u_i = B_i / \sum_{k \in A} B_k$:
+
+$$w_i = \frac{B_i}{1 + \gamma \sum_{j \in A, j \ne i} \max(0, \hat{\rho}_{ij})}, \qquad N_{\text{eff}} = \frac{1}{\sum_{i, j \in A} u_i u_j \max(0, \hat{\rho}_{ij})}$$
+
+Clipping forecasts to $[\epsilon, 1 - \epsilon]$ ($\epsilon = 10^{-6}$), the LMSR equilibrium and log-sum-exp stabilized cost are
+
+$$\theta^* = \frac{\sum_{i \in A} w_i \operatorname{logit}(p_i)}{\sum_{i \in A} w_i}, \qquad p_{\text{market}} = \sigma(\theta^*), \qquad C(q) = b \ln\!\big(e^{q_1/b} + e^{q_0/b}\big)$$
+
+Upon `settle(market_id, y)`, each judge receives strictly proper score $s_i = -(p_i - y)^2$ (`"brier"`) or $s_i = y\ln p_i + (1-y)\ln(1-p_i)$ (`"log"`), updating wealth via $B_i \leftarrow \max\!\big(B_{\text{floor}},\, B_i \exp(\eta(s_i - \bar{s}))\big)$.
+
+### 2. Prelec (2004) Bayesian Truth Serum (`score_bts`)
+
+For $N$ judges endorsing discrete option $c_r \in \{0, \dots, K-1\}$ with peer predictions $y^r \in \Delta^{K-1}$:
+
+$$\bar{x}_k = \frac{\#\{r : c_r = k\} + \epsilon}{N + K\epsilon}, \qquad \tilde{y}_k = \exp\!\left(\frac{1}{N}\sum_{r=1}^N \ln y^r_k\right), \qquad \bar{y}_k = \frac{\tilde{y}_k}{\sum_j \tilde{y}_j}$$
+
+$$S^r = \ln\!\left(\frac{\bar{x}_{c_r}}{\bar{y}_{c_r}}\right) + \sum_{k=0}^{K-1} \bar{x}_k \ln\!\left(\frac{y^r_k}{\bar{x}_k}\right)$$
+
+---
+
+## API Reference
+
+| Type / Function | Signature | Description |
+| :--- | :--- | :--- |
+| `Market` | `(judges, initial_bankroll=100.0, liquidity_b=50.0, kelly_fraction=0.25, corr_penalty=1.0, shrinkage_k=10.0, bankroll_floor=1.0, scoring_rule="brier")` | Persistent multi-judge forecasting market. |
+| `market.quote` | `(market_id, predictions) -> Consensus` | Returns `p_market`, `effective_n`, `weights`, `entropy`, `lmsr_cost`. |
+| `market.settle` | `(market_id, outcome) -> SettlementReport` | Settles binary outcome `0`/`1`, updating bankrolls and residual correlations. |
+| `market.judge_stats` | `() -> dict[str, JudgeStats]` | Per-judge `bankroll`, `markets_settled`, `cumulative_score`, `mean_brier_loss`, `effective_weight`. |
+| `score_bts` | `(reports, peer_predictions) -> BtsResult` | Returns `judge_scores`, `information_scores`, `prediction_scores`, `option_scores`, `winning_option`. |
+
+---
+
+## Benchmark: 5-Judge Council Under Shared Blind Spots
+
+Reproduce locally with `./.venv/bin/python benchmarks/bench_council_vs_majority.py`:
 
 ```text
 brierbook 5-Judge Council Benchmark (600 trials, 3 correlated blind-spot judges + 2 independent)
@@ -81,6 +181,20 @@ Majority vote                      0.3700          0.5988         63.00%
 Final bankrolls: det_signal=575.4, fast_cal=20.8, llm_a=5.0, llm_b=5.0, llm_c=5.0
 ```
 
+---
+
+## The Agent Economics Suite
+
+| Library | Mechanism | Production Problem Solved |
+| :--- | :--- | :--- |
+| [**`assize`**](https://github.com/david-engelmann/assize) | Costly State Verification & Spot Audits | Routes actions across inspection tiers and catches deceptive high-score tails (`-75.0%` cost vs. static cutoffs). |
+| [**`ville`**](https://github.com/david-engelmann/ville) | Anytime-Valid Betting E-Processes | Continuous sequential evals & drift detection without peeking inflation (`-63.6%` samples, valid $\alpha \le 5\%$). |
+| **`brierbook`** *(this repo)* | Correlation-Discounted LMSR & Truth Serum | Discounts correlated LLM judge clones and rewards calibrated minority experts (`82.2%` vs. `63.0%` majority vote). |
+| [**`kantor`**](https://github.com/david-engelmann/kantor) | Shadow-Price Context & Graph Compiler | Compiles dependency-closed 3-hop prompts with KV-cache & untrusted surcharges (`99.2%` utility at `18.7%` eff. cost). |
+| [**`deror`**](https://github.com/david-engelmann/deror) | Karma Clearinghouse & Deadlock Netting | Non-monetary Gale-Shapley allocation, Tarjan/Johnson cycle netting & Jubilee (`1.0 ep` urgent p99, `0` lockouts). |
+
+---
+
 ## License
 
-MIT License — Copyright (c) 2026 David Engelmann.
+MIT License — Copyright (c) 2026 David Engelmann. See [LICENSE](./LICENSE).

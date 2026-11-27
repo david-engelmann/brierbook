@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="brierbook logo">
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#0B0F17" stroke="#1E293B" stroke-width="2"/>
+  <circle cx="36" cy="36" r="7" fill="#8B5CF6" fill-opacity="0.7"/>
+  <circle cx="30" cy="54" r="7" fill="#8B5CF6" fill-opacity="0.7"/>
+  <circle cx="46" cy="50" r="7" fill="#8B5CF6" fill-opacity="0.7"/>
+  <line x1="46" y1="50" x2="78" y2="64" stroke="#8B5CF6" stroke-width="1.8" stroke-dasharray="3,3"/>
+  <circle cx="38" cy="88" r="8" fill="#06B6D4"/>
+  <line x1="46" y1="88" x2="78" y2="64" stroke="#06B6D4" stroke-width="3"/>
+  <path d="M62,96 C76,96 78,32 98,32" fill="none" stroke="#10B981" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="80" cy="64" r="6" fill="#F8FAFC"/>
+</svg>
