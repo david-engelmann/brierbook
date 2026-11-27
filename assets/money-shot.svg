@@ -70,5 +70,5 @@
   <rect x="612" y="346" width="6" height="18" rx="2" fill="#EF4444"/>
   <text x="626" y="360" fill="#94A3B8" class="mono" font-size="11">5.0 (floored + ρ-discounted)</text>
 
-  <text x="514" y="396" fill="#94A3B8" class="sans" font-size="11">+ Prelec (2004) Bayesian Truth Serum (score_bts) for unlabelled evals</text>
+  <text x="514" y="396" fill="#94A3B8" class="sans" font-size="11">+ Prelec BTS &amp; Witkowski–Parkes RBTS for unlabelled councils</text>
 </svg>

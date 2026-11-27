@@ -7,6 +7,7 @@ from ._brierbook import (
     Market,
     SettlementReport,
     score_bts,
+    score_rbts,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "Market",
     "SettlementReport",
     "score_bts",
+    "score_rbts",
 ]

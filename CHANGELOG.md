@@ -5,6 +5,14 @@ All notable changes to `brierbook` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-27
+
+### Added
+- Optional Cholesky SPD precision correlation discounting (`use_cholesky`), log-odds extremization (`extremization`), EWMA non-stationary drift forgetting (`forgetting_factor`), and bounded FIFO settled-market history (`max_settled_history`).
+- Incremental asynchronous forecast arrival (`submit_forecast`) for streaming multi-latency judge councils.
+- Witkowski & Parkes (2012) small-council Robust Bayesian Truth Serum (`score_rbts`), strictly proper for $N \ge 3$ judges.
+- Python GIL release (`py.allow_threads`) and deterministic binary snapshots (`to_bytes` / `from_bytes` + `pickle` support).
+
 ## [0.1.0] - 2026-11-27
 
 ### Added

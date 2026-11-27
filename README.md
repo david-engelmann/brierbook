@@ -156,11 +156,11 @@ $$S^r = \ln\!\left(\frac{\bar{x}_{c_r}}{\bar{y}_{c_r}}\right) + \sum_{k=0}^{K-1}
 
 | Type / Function | Signature | Description |
 | :--- | :--- | :--- |
-| `Market` | `(judges, initial_bankroll=100.0, liquidity_b=50.0, kelly_fraction=0.25, corr_penalty=1.0, shrinkage_k=10.0, bankroll_floor=1.0, scoring_rule="brier")` | Persistent multi-judge forecasting market. |
-| `market.quote` | `(market_id, predictions) -> Consensus` | Returns `p_market`, `effective_n`, `weights`, `entropy`, `lmsr_cost`. |
-| `market.settle` | `(market_id, outcome) -> SettlementReport` | Settles binary outcome `0`/`1`, updating bankrolls and residual correlations. |
+| `Market` | `(judges, ..., forgetting_factor=1.0, extremization=1.0, use_cholesky=False, max_settled_history=100000)` | Persistent multi-judge LMSR market with optional Cholesky precision pooling, log-odds extremization, EWMA forgetting, and `pickle` snapshots. |
+| `market.quote` / `submit_forecast` | `(market_id, predictions \| judge_id, prob) -> Consensus` | Synchronous batch or incremental streaming consensus (`p_market`, `effective_n`, `weights`, `entropy`, `lmsr_cost`). |
+| `market.settle` | `(market_id, outcome) -> SettlementReport` | Settles binary outcome `0`/`1`, updating bankrolls and shrunk residual correlations. |
 | `market.judge_stats` | `() -> dict[str, JudgeStats]` | Per-judge `bankroll`, `markets_settled`, `cumulative_score`, `mean_brier_loss`, `effective_weight`. |
-| `score_bts` | `(reports, peer_predictions) -> BtsResult` | Returns `judge_scores`, `information_scores`, `prediction_scores`, `option_scores`, `winning_option`. |
+| `score_bts` / `score_rbts` | `(reports, peer_predictions) -> BtsResult` | Prelec (2004) BTS ($N \ge 2$) and Witkowski & Parkes (2012) small-council Robust BTS ($N \ge 3$). |
 
 ---
 
@@ -170,7 +170,7 @@ Reproduce locally with `./.venv/bin/python benchmarks/bench_council_vs_majority.
 
 ```text
 brierbook 5-Judge Council Benchmark (600 trials, 3 correlated blind-spot judges + 2 independent)
-Runtime: 24.51 ms | Final N_eff: 1.04 | Learned rho(llm_a, llm_b): 0.990
+Runtime: 12.33 ms | Final N_eff: 1.04 | Learned rho(llm_a, llm_b): 0.990
 --------------------------------------------------------------------------
 Aggregator                     Mean Brier    Mean LogLoss       Accuracy
 --------------------------------------------------------------------------
@@ -190,7 +190,7 @@ Final bankrolls: det_signal=575.4, fast_cal=20.8, llm_a=5.0, llm_b=5.0, llm_c=5.
 | [**`assize`**](https://github.com/david-engelmann/assize) | Costly State Verification & Spot Audits | Routes actions across inspection tiers and catches deceptive high-score tails (`-75.0%` cost vs. static cutoffs). |
 | [**`ville`**](https://github.com/david-engelmann/ville) | Anytime-Valid Betting E-Processes | Continuous sequential evals & drift detection without peeking inflation (`-63.6%` samples, valid $\alpha \le 5\%$). |
 | **`brierbook`** *(this repo)* | Correlation-Discounted LMSR & Truth Serum | Discounts correlated LLM judge clones and rewards calibrated minority experts (`82.2%` vs. `63.0%` majority vote). |
-| [**`kantor`**](https://github.com/david-engelmann/kantor) | Shadow-Price Context & Graph Compiler | Compiles dependency-closed 3-hop prompts with KV-cache & untrusted surcharges (`99.2%` utility at `18.7%` eff. cost). |
+| [**`kantor`**](https://github.com/david-engelmann/kantor) | Shadow-Price Context & Graph Compiler | Compiles dependency-closed 3-hop prompts with KV-cache & untrusted surcharges (`100.3%` utility at `19.0%` eff. cost). |
 | [**`deror`**](https://github.com/david-engelmann/deror) | Karma Clearinghouse & Deadlock Netting | Non-monetary Gale-Shapley allocation, Tarjan/Johnson cycle netting & Jubilee (`1.0 ep` urgent p99, `0` lockouts). |
 
 ---

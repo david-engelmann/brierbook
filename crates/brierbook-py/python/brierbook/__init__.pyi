@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from typing import Literal, final
+from typing import Any, Literal, final
 
 __all__ = [
     "BtsResult",
@@ -8,6 +8,7 @@ __all__ = [
     "Market",
     "SettlementReport",
     "score_bts",
+    "score_rbts",
 ]
 
 _ScoringRuleName = Literal["brier", "log"]
@@ -88,13 +89,32 @@ class Market:
         shrinkage_k: float = 10.0,
         bankroll_floor: float = 1.0,
         scoring_rule: _ScoringRuleName = "brier",
+        forgetting_factor: float = 1.0,
+        extremization: float = 1.0,
+        use_cholesky: bool = False,
+        max_settled_history: int = 100000,
     ) -> Market: ...
     def quote(self, market_id: str, predictions: Mapping[str, float]) -> Consensus: ...
+    def submit_forecast(
+        self,
+        market_id: str,
+        judge_id: str,
+        probability: float,
+    ) -> Consensus: ...
     def settle(self, market_id: str, outcome: int | bool) -> SettlementReport: ...
     def judge_stats(self) -> dict[str, JudgeStats]: ...
     def residual_correlation(self, judge_a: str, judge_b: str) -> float: ...
+    def to_bytes(self) -> bytes: ...
+    @staticmethod
+    def from_bytes(data: bytes) -> Market: ...
+    def __reduce__(self) -> tuple[Any, tuple[bytes]]: ...
 
 def score_bts(
+    reports: Sequence[int],
+    peer_predictions: Sequence[Sequence[float]],
+) -> BtsResult: ...
+
+def score_rbts(
     reports: Sequence[int],
     peer_predictions: Sequence[Sequence[float]],
 ) -> BtsResult: ...

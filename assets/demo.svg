@@ -57,6 +57,6 @@
     <text x="28" y="236" fill="#94A3B8" class="mono l6">Equal-weight average               0.2159          0.6153         63.00%</text>
     <text x="28" y="258" fill="#F87171" class="mono l7">Majority vote                      0.3700          0.5988         63.00%</text>
     <text x="28" y="280" fill="#334155" class="mono l8">--------------------------------------------------------------------------</text>
-    <text x="28" y="302" fill="#6EE7B7" class="mono l9">✓ +19.17 pp accuracy and -61.6% Brier error vs Majority Vote (24.51 ms)</text>
+    <text x="28" y="302" fill="#6EE7B7" class="mono l9">✓ +19.17 pp accuracy and -61.6% Brier error vs Majority Vote (12.33 ms)</text>
   </g>
 </svg>

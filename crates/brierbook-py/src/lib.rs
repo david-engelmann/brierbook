@@ -2,12 +2,13 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use brierbook::{
-    score_bts as core_score_bts, BrierbookError, BtsResult as CoreBtsResult,
-    Consensus as CoreConsensus, JudgeStats as CoreJudgeStats, Market as CoreMarket, ScoringRule,
-    SettlementReport as CoreSettlementReport,
+    score_bts as core_score_bts, score_rbts as core_score_rbts, BrierbookError,
+    BtsResult as CoreBtsResult, Consensus as CoreConsensus, JudgeStats as CoreJudgeStats,
+    Market as CoreMarket, ScoringRule, SettlementReport as CoreSettlementReport,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyBytes;
 
 fn to_py_err(err: BrierbookError) -> PyErr {
     PyValueError::new_err(err.to_string())
@@ -211,7 +212,7 @@ pub struct PyMarket {
 #[pymethods]
 impl PyMarket {
     #[new]
-    #[pyo3(signature = (judges, initial_bankroll=100.0, liquidity_b=50.0, kelly_fraction=0.25, corr_penalty=1.0, shrinkage_k=10.0, bankroll_floor=1.0, scoring_rule="brier"))]
+    #[pyo3(signature = (judges, initial_bankroll=100.0, liquidity_b=50.0, kelly_fraction=0.25, corr_penalty=1.0, shrinkage_k=10.0, bankroll_floor=1.0, scoring_rule="brier", forgetting_factor=1.0, extremization=1.0, use_cholesky=false, max_settled_history=100000))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         judges: Vec<String>,
@@ -222,9 +223,13 @@ impl PyMarket {
         shrinkage_k: f64,
         bankroll_floor: f64,
         scoring_rule: &str,
+        forgetting_factor: f64,
+        extremization: f64,
+        use_cholesky: bool,
+        max_settled_history: usize,
     ) -> PyResult<Self> {
         let parsed_rule = ScoringRule::from_str(scoring_rule).map_err(to_py_err)?;
-        let inner = CoreMarket::new(
+        let inner = CoreMarket::with_options(
             judges,
             initial_bankroll,
             liquidity_b,
@@ -233,6 +238,10 @@ impl PyMarket {
             shrinkage_k,
             bankroll_floor,
             parsed_rule,
+            forgetting_factor,
+            extremization,
+            use_cholesky,
+            max_settled_history,
         )
         .map_err(to_py_err)?;
         Ok(Self { inner })
@@ -246,6 +255,19 @@ impl PyMarket {
         let inner = self
             .inner
             .quote(market_id, &predictions)
+            .map_err(to_py_err)?;
+        Ok(PyConsensus { inner })
+    }
+
+    fn submit_forecast(
+        &mut self,
+        market_id: String,
+        judge_id: &str,
+        probability: f64,
+    ) -> PyResult<PyConsensus> {
+        let inner = self
+            .inner
+            .submit_forecast(market_id, judge_id, probability)
             .map_err(to_py_err)?;
         Ok(PyConsensus { inner })
     }
@@ -280,20 +302,60 @@ impl PyMarket {
             .residual_correlation(judge_a, judge_b)
             .map_err(to_py_err)
     }
+
+    fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
+        PyBytes::new(py, &self.inner.to_bytes())
+    }
+
+    #[staticmethod]
+    fn from_bytes(data: &[u8]) -> PyResult<Self> {
+        let inner = CoreMarket::from_bytes(data).map_err(to_py_err)?;
+        Ok(Self { inner })
+    }
+
+    fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<(PyObject, (Bound<'py, PyBytes>,))> {
+        let cls = py.get_type::<Self>();
+        let from_bytes = cls.getattr("from_bytes")?.unbind();
+        Ok((from_bytes, (self.to_bytes(py),)))
+    }
 }
 
-#[pyfunction]
-fn score_bts(reports: Vec<isize>, peer_predictions: Vec<Vec<f64>>) -> PyResult<PyBtsResult> {
-    let mut checked_reports = Vec::with_capacity(reports.len());
+fn check_bts_reports(reports: Vec<isize>) -> PyResult<Vec<usize>> {
+    let mut checked = Vec::with_capacity(reports.len());
     for (idx, r) in reports.into_iter().enumerate() {
         let Ok(ur) = usize::try_from(r) else {
             return Err(PyValueError::new_err(format!(
                 "negative BTS report at index {idx}: {r}"
             )));
         };
-        checked_reports.push(ur);
+        checked.push(ur);
     }
-    let inner = core_score_bts(&checked_reports, &peer_predictions).map_err(to_py_err)?;
+    Ok(checked)
+}
+
+#[pyfunction]
+fn score_bts(
+    py: Python<'_>,
+    reports: Vec<isize>,
+    peer_predictions: Vec<Vec<f64>>,
+) -> PyResult<PyBtsResult> {
+    let checked = check_bts_reports(reports)?;
+    let inner = py
+        .allow_threads(|| core_score_bts(&checked, &peer_predictions))
+        .map_err(to_py_err)?;
+    Ok(PyBtsResult { inner })
+}
+
+#[pyfunction]
+fn score_rbts(
+    py: Python<'_>,
+    reports: Vec<isize>,
+    peer_predictions: Vec<Vec<f64>>,
+) -> PyResult<PyBtsResult> {
+    let checked = check_bts_reports(reports)?;
+    let inner = py
+        .allow_threads(|| core_score_rbts(&checked, &peer_predictions))
+        .map_err(to_py_err)?;
     Ok(PyBtsResult { inner })
 }
 
@@ -305,5 +367,6 @@ fn _brierbook(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyBtsResult>()?;
     m.add_class::<PyMarket>()?;
     m.add_function(wrap_pyfunction!(score_bts, m)?)?;
+    m.add_function(wrap_pyfunction!(score_rbts, m)?)?;
     Ok(())
 }

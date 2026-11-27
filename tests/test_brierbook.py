@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import math
+import pickle
 import pytest
 
 import brierbook
-from brierbook import Market, score_bts
+from brierbook import Market, score_bts, score_rbts
 
 
 def test_sybil_clone_resistance_and_effective_n() -> None:
     clones = [f"clone_{i}" for i in range(8)]
     judges = ["calibrated", *clones]
 
-    # Set kelly_fraction=0.0 first to test pure correlation discounting with equal bankrolls.
     market = Market(
         judges=judges,
         initial_bankroll=100.0,
@@ -22,7 +22,6 @@ def test_sybil_clone_resistance_and_effective_n() -> None:
         scoring_rule="brier",
     )
 
-    # Initially, before any settled markets, residual correlations are 0 so effective_n == 9.
     c0 = market.quote("init", {"calibrated": 0.5, **{c: 0.5 for c in clones}})
     assert math.isclose(c0.effective_n, 9.0, rel_tol=1e-9)
     market.settle("init", 1)
@@ -42,17 +41,14 @@ def test_sybil_clone_resistance_and_effective_n() -> None:
         market.quote(mid, preds)
         market.settle(mid, y)
 
-    # Probe disagreement: calibrated says 0.12, all 8 clones say 0.88
     probe = market.quote("probe", {"calibrated": 0.12, **{c: 0.88 for c in clones}})
     assert probe.effective_n < 1.50
-    # Equal-weight log-odds average of 1x0.12 + 8x0.88 gives 0.8254; correlation discounting pulls p_market down to ~0.66
     equal_logit = (math.log(0.12 / 0.88) + 8.0 * math.log(0.88 / 0.12)) / 9.0
     equal_prob = 1.0 / (1.0 + math.exp(-equal_logit))
     assert probe.p_market < equal_prob - 0.15
     assert probe.weights["calibrated"] > 3.0 * probe.weights["clone_0"]
     assert math.isclose(sum(probe.weights.values()), 1.0, rel_tol=1e-12)
 
-    # With default proper-scoring bankroll settlement (kelly_fraction=0.25), calibrated completely outweighs all 8 clones.
     full_market = Market(judges=judges, kelly_fraction=0.25, shrinkage_k=3.0)
     for m in range(60):
         mode = m % 4
@@ -83,7 +79,6 @@ def test_calibrated_judge_strictly_out_earns_overconfident(rule: str) -> None:
         scoring_rule=rule,  # type: ignore[arg-type]
     )
 
-    # True event rate is 0.60 across 240 deterministic trials
     for m in range(240):
         y = 1 if ((m * 7) % 10 < 6) else 0
         preds = {
@@ -102,12 +97,7 @@ def test_calibrated_judge_strictly_out_earns_overconfident(rule: str) -> None:
     assert stats["calibrated"].mean_brier_loss < stats["overconfident"].mean_brier_loss
 
 
-def test_bts_surprisingly_common_minority_wins() -> None:
-    # 3-option question:
-    # 7 majority respondents pick option 0 and expect [0.85, 0.10, 0.05]
-    # 1 noisy respondent picks option 1 and expects [0.70, 0.25, 0.05]
-    # 2 domain experts pick option 2 ("surprisingly common": 20% actual vs ~5% expected)
-    # and accurately predict empirical distribution [0.70, 0.10, 0.20].
+def test_bts_and_rbts_surprisingly_common_minority_wins() -> None:
     reports = [0] * 7 + [1] + [2, 2]
     peer_predictions = (
         [[0.85, 0.10, 0.05]] * 7
@@ -121,6 +111,43 @@ def test_bts_surprisingly_common_minority_wins() -> None:
     assert res.option_scores[2] > res.option_scores[1]
     assert res.judge_scores[-1] > res.judge_scores[0]
 
+    # Small 4-judge council RBTS (Witkowski & Parkes 2012)
+    rbts = score_rbts(
+        [0, 0, 1, 1],
+        [[0.90, 0.10], [0.90, 0.10], [0.75, 0.25], [0.75, 0.25]],
+    )
+    assert rbts.winning_option == 1
+    assert rbts.option_scores[1] > rbts.option_scores[0]
+
+
+def test_cholesky_ewma_streaming_forecast_lru_and_pickle() -> None:
+    m = Market(
+        judges=["a", "b", "c"],
+        forgetting_factor=0.95,
+        extremization=1.25,
+        use_cholesky=True,
+        max_settled_history=5,
+    )
+    c1 = m.submit_forecast("stream_1", "a", 0.70)
+    assert c1.p_market > 0.70  # extremized above 0.70!
+    c2 = m.submit_forecast("stream_1", "b", 0.70)
+    assert math.isclose(c2.p_market, c1.p_market, abs_tol=1e-9)
+    m.settle("stream_1", 1)
+
+    for idx in range(10):
+        mid = f"evict_{idx}"
+        m.quote(mid, {"a": 0.6, "b": 0.6, "c": 0.4})
+        m.settle(mid, 1)
+
+    # Oldest settled ID 'evict_0' was evicted once history exceeded 5
+    m.quote("evict_0", {"a": 0.5})
+    restored = pickle.loads(pickle.dumps(m))
+    assert math.isclose(
+        restored.judge_stats()["a"].bankroll, m.judge_stats()["a"].bankroll, abs_tol=1e-12
+    )
+    with pytest.raises(ValueError):
+        Market.from_bytes(b"corrupt")
+
 
 def test_validation_errors_mapped_to_value_error() -> None:
     with pytest.raises(ValueError):
@@ -133,6 +160,10 @@ def test_validation_errors_mapped_to_value_error() -> None:
         Market(["a"], bankroll_floor=200.0, initial_bankroll=100.0)
     with pytest.raises(ValueError):
         Market(["a"], scoring_rule="spherical")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        Market(["a"], forgetting_factor=0.0)
+    with pytest.raises(ValueError):
+        Market(["a"], extremization=0.0)
 
     m = Market(["a", "b"])
     with pytest.raises(ValueError):
@@ -148,22 +179,22 @@ def test_validation_errors_mapped_to_value_error() -> None:
         m.settle("m1", 2)
     m.settle("m1", 1)
     with pytest.raises(ValueError):
-        m.settle("m1", 1)  # already settled
+        m.settle("m1", 1)
     with pytest.raises(ValueError):
-        m.quote("m1", {"a": 0.5})  # already settled
+        m.quote("m1", {"a": 0.5})
 
-    # BTS validation
     with pytest.raises(ValueError):
-        score_bts([0], [[0.5, 0.5]])  # fewer than 2 judges
+        score_bts([0], [[0.5, 0.5]])
     with pytest.raises(ValueError):
-        score_bts([0, 2], [[0.5, 0.5], [0.5, 0.5]])  # report >= K
+        score_rbts([0, 1], [[0.5, 0.5], [0.5, 0.5]])  # RBTS needs >= 3 judges
     with pytest.raises(ValueError):
-        score_bts([0, 1], [[0.7, 0.7], [0.5, 0.5]])  # does not sum to 1
+        score_bts([0, 2], [[0.5, 0.5], [0.5, 0.5]])
+    with pytest.raises(ValueError):
+        score_bts([0, 1], [[0.7, 0.7], [0.5, 0.5]])
 
 
 def test_extreme_probability_clipping_partial_participation_and_symmetry() -> None:
     market = Market(["j1", "j2", "j3"], scoring_rule="log", shrinkage_k=2.0)
-    # Exact 0.0 and 1.0 probabilities are safely clipped to [1e-6, 1 - 1e-6] without NaN/Inf
     q1 = market.quote("m_ext", {"j1": 0.0, "j2": 1.0})
     assert math.isfinite(q1.p_market) and math.isfinite(q1.lmsr_cost)
     rep = market.settle("m_ext", True)
@@ -192,4 +223,5 @@ def test_public_exports() -> None:
         "Market",
         "SettlementReport",
         "score_bts",
+        "score_rbts",
     }
