@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+description = "Python bindings for brierbook correlation-discounted LMSR and BTS"
 publish = false
 
 [lib]

@@ -170,7 +170,7 @@ Reproduce locally with `./.venv/bin/python benchmarks/bench_council_vs_majority.
 
 ```text
 brierbook 5-Judge Council Benchmark (600 trials, 3 correlated blind-spot judges + 2 independent)
-Runtime: 373.52 ms | Final N_eff: 1.04 | Learned rho(llm_a, llm_b): 0.990
+Runtime: 24.51 ms | Final N_eff: 1.04 | Learned rho(llm_a, llm_b): 0.990
 --------------------------------------------------------------------------
 Aggregator                     Mean Brier    Mean LogLoss       Accuracy
 --------------------------------------------------------------------------

@@ -161,6 +161,29 @@ def test_validation_errors_mapped_to_value_error() -> None:
         score_bts([0, 1], [[0.7, 0.7], [0.5, 0.5]])  # does not sum to 1
 
 
+def test_extreme_probability_clipping_partial_participation_and_symmetry() -> None:
+    market = Market(["j1", "j2", "j3"], scoring_rule="log", shrinkage_k=2.0)
+    # Exact 0.0 and 1.0 probabilities are safely clipped to [1e-6, 1 - 1e-6] without NaN/Inf
+    q1 = market.quote("m_ext", {"j1": 0.0, "j2": 1.0})
+    assert math.isfinite(q1.p_market) and math.isfinite(q1.lmsr_cost)
+    rep = market.settle("m_ext", True)
+    assert math.isfinite(rep.market_log_loss)
+    assert market.judge_stats()["j3"].markets_settled == 0
+
+    for idx in range(10):
+        mid = f"sym_{idx}"
+        market.quote(mid, {"j1": 0.8, "j2": 0.2, "j3": 0.75})
+        market.settle(mid, idx % 2)
+
+    assert math.isclose(market.residual_correlation("j1", "j1"), 1.0)
+    assert math.isclose(
+        market.residual_correlation("j1", "j3"),
+        market.residual_correlation("j3", "j1"),
+        rel_tol=0.0,
+        abs_tol=1e-15,
+    )
+
+
 def test_public_exports() -> None:
     assert set(brierbook.__all__) == {
         "BtsResult",

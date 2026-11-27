@@ -1,8 +1,18 @@
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from typing import Literal, final
 
-ScoringRuleName = Literal["brier", "log"]
+__all__ = [
+    "BtsResult",
+    "Consensus",
+    "JudgeStats",
+    "Market",
+    "SettlementReport",
+    "score_bts",
+]
 
+_ScoringRuleName = Literal["brier", "log"]
+
+@final
 class Consensus:
     @property
     def market_id(self) -> str: ...
@@ -16,7 +26,9 @@ class Consensus:
     def entropy(self) -> float: ...
     @property
     def lmsr_cost(self) -> float: ...
+    def __repr__(self) -> str: ...
 
+@final
 class SettlementReport:
     @property
     def market_id(self) -> str: ...
@@ -32,7 +44,9 @@ class SettlementReport:
     def market_brier_loss(self) -> float: ...
     @property
     def market_log_loss(self) -> float: ...
+    def __repr__(self) -> str: ...
 
+@final
 class JudgeStats:
     @property
     def judge_id(self) -> str: ...
@@ -46,7 +60,9 @@ class JudgeStats:
     def mean_brier_loss(self) -> float: ...
     @property
     def effective_weight(self) -> float: ...
+    def __repr__(self) -> str: ...
 
+@final
 class BtsResult:
     @property
     def judge_scores(self) -> list[float]: ...
@@ -58,10 +74,12 @@ class BtsResult:
     def option_scores(self) -> list[float]: ...
     @property
     def winning_option(self) -> int: ...
+    def __repr__(self) -> str: ...
 
+@final
 class Market:
-    def __init__(
-        self,
+    def __new__(
+        cls,
         judges: Sequence[str],
         initial_bankroll: float = 100.0,
         liquidity_b: float = 50.0,
@@ -69,8 +87,8 @@ class Market:
         corr_penalty: float = 1.0,
         shrinkage_k: float = 10.0,
         bankroll_floor: float = 1.0,
-        scoring_rule: ScoringRuleName = "brier",
-    ) -> None: ...
+        scoring_rule: _ScoringRuleName = "brier",
+    ) -> Market: ...
     def quote(self, market_id: str, predictions: Mapping[str, float]) -> Consensus: ...
     def settle(self, market_id: str, outcome: int | bool) -> SettlementReport: ...
     def judge_stats(self) -> dict[str, JudgeStats]: ...
