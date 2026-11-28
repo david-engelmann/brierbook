@@ -1,0 +1,32 @@
+{
+  "bench_script": "benchmarks/bench_council_vs_majority.py",
+  "iqr_library_ms": [
+    5.1,
+    14.25
+  ],
+  "machine": {
+    "cpu": "Apple M3 Max",
+    "loadavg": [
+      112.26904296875,
+      103.4033203125,
+      115.544921875
+    ],
+    "platform": "macOS-14.6-arm64-arm-64bit",
+    "python": "3.12.7",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13) (Homebrew)"
+  },
+  "measured_at_parent_sha": "6a2492e",
+  "measured_on": "2026-11-28",
+  "median_library_ms": 6.65,
+  "median_wall_ms": 25.34,
+  "repo": "brierbook",
+  "runs_library_ms": [
+    14.52,
+    6.65,
+    13.98,
+    3.82,
+    6.38
+  ],
+  "stdout": "brierbook 5-Judge Council Benchmark (600 trials, 3 correlated blind-spot judges + 2 independent)\nRuntime: 6.65 ms | Final N_eff: 1.04 | Learned rho(llm_a, llm_b): 0.990\nWall time: 19.30 ms (incl. baselines & data generation)\n--------------------------------------------------------------------------\nAggregator                     Mean Brier    Mean LogLoss       Accuracy\n--------------------------------------------------------------------------\nbrierbook (corr-LMSR)              0.1422          0.4369         82.17%\nEqual-weight average               0.2159          0.6153         63.00%\nMajority vote                      0.3700          0.5988         63.00%\n--------------------------------------------------------------------------\nFinal bankrolls: det_signal=575.4, fast_cal=20.8, llm_a=5.0, llm_b=5.0, llm_c=5.0\n",
+  "version": "0.3.0"
+}

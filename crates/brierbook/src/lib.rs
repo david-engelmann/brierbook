@@ -1916,4 +1916,29 @@ mod tests {
         .unwrap();
         assert_eq!(rbts.winning_option, 1);
     }
+
+    #[test]
+    fn readme_v030_snippet() {
+        let judges = vec!["cal".to_owned(), "clone_1".to_owned(), "clone_2".to_owned()];
+        let mut cm = CategoricalMarket::new(
+            judges,
+            3,
+            100.0,
+            50.0,
+            0.25,
+            1.0,
+            10.0,
+            1.0,
+            ScoringRule::Brier,
+        )
+        .unwrap();
+        let preds = BTreeMap::from([
+            ("cal".to_owned(), vec![0.8, 0.1, 0.1]),
+            ("clone_1".to_owned(), vec![0.1, 0.8, 0.1]),
+            ("clone_2".to_owned(), vec![0.1, 0.8, 0.1]),
+        ]);
+        let q = cm.quote("triage_42", &preds).unwrap();
+        assert!((q.probs.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+        let _report = cm.settle("triage_42", 0).unwrap();
+    }
 }

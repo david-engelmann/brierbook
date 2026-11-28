@@ -109,6 +109,41 @@ fn main() -> Result<(), brierbook::BrierbookError> {
 }
 ```
 
+### New in v0.3.0: K-Outcome `CategoricalMarket`
+
+```python
+from brierbook import CategoricalMarket
+
+cm = CategoricalMarket(["cal", "clone_1", "clone_2"], n_outcomes=3, use_cholesky=True)
+q = cm.quote("triage_42", {
+    "cal": [0.8, 0.1, 0.1],
+    "clone_1": [0.1, 0.8, 0.1],
+    "clone_2": [0.1, 0.8, 0.1],
+})
+print(q.probs, q.effective_n)
+report = cm.settle("triage_42", 0)
+print(report.scores, report.bankrolls)
+```
+
+```rust
+use std::collections::BTreeMap;
+use brierbook::{CategoricalMarket, ScoringRule};
+
+let judges = vec!["cal".to_owned(), "clone_1".to_owned(), "clone_2".to_owned()];
+let mut cm = CategoricalMarket::new(judges, 3, 100.0, 50.0, 0.25, 1.0, 10.0, 1.0, ScoringRule::Brier).unwrap();
+let preds = BTreeMap::from([
+    ("cal".to_owned(), vec![0.8, 0.1, 0.1]),
+    ("clone_1".to_owned(), vec![0.1, 0.8, 0.1]),
+    ("clone_2".to_owned(), vec![0.1, 0.8, 0.1]),
+]);
+let q = cm.quote("triage_42", &preds).unwrap();
+assert!((q.probs.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+let _report = cm.settle("triage_42", 0).unwrap();
+```
+
+> [!NOTE]
+> Categorical residual correlation is currently an uncentered inner product of residual vectors, unlike the centered Welford estimator in binary `Market`. A centered estimator is planned for v0.4.
+
 ---
 
 ## Architecture & Aggregation Pipeline
@@ -160,6 +195,8 @@ $$S^r = \ln\!\left(\frac{\bar{x}_{c_r}}{\bar{y}_{c_r}}\right) + \sum_{k=0}^{K-1}
 | `market.quote` / `submit_forecast` | `(market_id, predictions \| judge_id, prob) -> Consensus` | Synchronous batch or incremental streaming consensus (`p_market`, `effective_n`, `weights`, `entropy`, `lmsr_cost`). |
 | `market.settle` | `(market_id, outcome) -> SettlementReport` | Settles binary outcome `0`/`1`, updating bankrolls and shrunk residual correlations. |
 | `market.judge_stats` | `() -> dict[str, JudgeStats]` | Per-judge `bankroll`, `markets_settled`, `cumulative_score`, `mean_brier_loss`, `effective_weight`. |
+| `CategoricalMarket` | `(judges, n_outcomes, initial_bankroll=100.0, ..., use_cholesky=False, max_settled_history=100000)` | Multi-class $K$-outcome simplex ($\Delta^{K-1}$) LMSR market (`pickle`-able). |
+| `cm.quote` / `submit_forecast` / `settle` | `(...) -> CategoricalConsensus \| CategoricalSettlement` | Simplex consensus (`probs` on $\Delta^{K-1}$, `effective_n`) and multi-class Brier/Log Kelly settlement. |
 | `score_bts` / `score_rbts` | `(reports, peer_predictions) -> BtsResult` | Prelec (2004) BTS ($N \ge 2$) and Witkowski & Parkes (2012) small-council Robust BTS ($N \ge 3$). |
 
 ---
@@ -170,7 +207,6 @@ Reproduce locally with `./.venv/bin/python benchmarks/bench_council_vs_majority.
 
 ```text
 brierbook 5-Judge Council Benchmark (600 trials, 3 correlated blind-spot judges + 2 independent)
-Runtime: 12.33 ms | Final N_eff: 1.04 | Learned rho(llm_a, llm_b): 0.990
 --------------------------------------------------------------------------
 Aggregator                     Mean Brier    Mean LogLoss       Accuracy
 --------------------------------------------------------------------------
@@ -180,6 +216,10 @@ Majority vote                      0.3700          0.5988         63.00%
 --------------------------------------------------------------------------
 Final bankrolls: det_signal=575.4, fast_cal=20.8, llm_a=5.0, llm_b=5.0, llm_c=5.0
 ```
+
+<!-- bench-provenance:start -->
+> **Library time:** median **6.65 ms** (IQR 5.10–14.25 ms) over 5 runs · wall time 25.34 ms · Apple M3 Max · rustc 1.99.1 (58cf8f9c3 2026-10-13) (Homebrew) · Python 3.12.7 · outcome lines verified identical across all runs · [raw results](./benchmarks/results/latest.json)
+<!-- bench-provenance:end -->
 
 ---
 

@@ -42,7 +42,9 @@ def log_loss(p: float, y: int) -> float:
 
 
 def main() -> None:
+    t_wall0 = time.perf_counter()
     judges = ["llm_a", "llm_b", "llm_c", "fast_cal", "det_signal"]
+    t_lib = time.perf_counter()
     market = Market(
         judges=judges,
         initial_bankroll=100.0,
@@ -53,6 +55,7 @@ def main() -> None:
         bankroll_floor=5.0,
         scoring_rule="brier",
     )
+    lib_s = time.perf_counter() - t_lib
 
     n_trials = 600
     bb_brier = 0.0
@@ -68,7 +71,6 @@ def main() -> None:
     maj_correct = 0
 
     last_neff = 0.0
-    t0 = time.perf_counter()
 
     for t in range(n_trials):
         # Latent ground truth probability p_true in [0.08, 0.92]
@@ -108,10 +110,12 @@ def main() -> None:
         }
 
         mid = f"trial_{t}"
+        t_lib = time.perf_counter()
         quote = market.quote(mid, preds)
         last_neff = quote.effective_n
         p_bb = quote.p_market
         market.settle(mid, y)
+        lib_s += time.perf_counter() - t_lib
 
         # Equal-weight arithmetic average
         p_eq = sum(preds.values()) / len(preds)
@@ -133,12 +137,17 @@ def main() -> None:
         maj_logloss += log_loss(p_maj_prob, y)
         maj_correct += int(maj_hard == y)
 
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    t_lib = time.perf_counter()
     stats = market.judge_stats()
     corr_ab = market.residual_correlation("llm_a", "llm_b")
+    lib_s += time.perf_counter() - t_lib
+
+    elapsed_ms = lib_s * 1000.0
+    wall_ms = (time.perf_counter() - t_wall0) * 1000.0
 
     print("brierbook 5-Judge Council Benchmark (600 trials, 3 correlated blind-spot judges + 2 independent)")
     print(f"Runtime: {elapsed_ms:.2f} ms | Final N_eff: {last_neff:.2f} | Learned rho(llm_a, llm_b): {corr_ab:.3f}")
+    print(f"Wall time: {wall_ms:.2f} ms (incl. baselines & data generation)")
     print("-" * 74)
     print(f"{'Aggregator':<26} {'Mean Brier':>14} {'Mean LogLoss':>15} {'Accuracy':>14}")
     print("-" * 74)
