@@ -5,6 +5,11 @@ All notable changes to `brierbook` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-28
+
+### Added
+- Multi-class simplex forecasting market (`CategoricalMarket`, `CategoricalConsensus`, `CategoricalSettlement`) on $\Delta^{K-1}$ ($K \ge 2$), with Cholesky/row-sum de-cloning, permutation-invariant residual inner-product correlation tracking, multi-class Brier/Log Kelly settlement, and `pickle` snapshot support.
+
 ## [0.2.0] - 2026-11-27
 
 ### Added

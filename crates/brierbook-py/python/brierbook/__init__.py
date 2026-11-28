@@ -2,6 +2,9 @@
 
 from ._brierbook import (
     BtsResult,
+    CategoricalConsensus,
+    CategoricalMarket,
+    CategoricalSettlement,
     Consensus,
     JudgeStats,
     Market,
@@ -12,6 +15,9 @@ from ._brierbook import (
 
 __all__ = [
     "BtsResult",
+    "CategoricalConsensus",
+    "CategoricalMarket",
+    "CategoricalSettlement",
     "Consensus",
     "JudgeStats",
     "Market",

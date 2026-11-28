@@ -3,8 +3,10 @@ use std::str::FromStr;
 
 use brierbook::{
     score_bts as core_score_bts, score_rbts as core_score_rbts, BrierbookError,
-    BtsResult as CoreBtsResult, Consensus as CoreConsensus, JudgeStats as CoreJudgeStats,
-    Market as CoreMarket, ScoringRule, SettlementReport as CoreSettlementReport,
+    BtsResult as CoreBtsResult, CategoricalConsensus as CoreCatConsensus,
+    CategoricalMarket as CoreCatMarket, CategoricalSettlement as CoreCatSettlement,
+    Consensus as CoreConsensus, JudgeStats as CoreJudgeStats, Market as CoreMarket, ScoringRule,
+    SettlementReport as CoreSettlementReport,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -320,6 +322,219 @@ impl PyMarket {
     }
 }
 
+#[pyclass(name = "CategoricalConsensus", module = "brierbook", frozen)]
+#[derive(Debug, Clone)]
+pub struct PyCategoricalConsensus {
+    inner: CoreCatConsensus,
+}
+
+#[pymethods]
+impl PyCategoricalConsensus {
+    #[getter]
+    fn market_id(&self) -> &str {
+        &self.inner.market_id
+    }
+
+    #[getter]
+    fn probs(&self) -> Vec<f64> {
+        self.inner.probs.clone()
+    }
+
+    #[getter]
+    fn effective_n(&self) -> f64 {
+        self.inner.effective_n
+    }
+
+    #[getter]
+    fn weights(&self) -> BTreeMap<String, f64> {
+        self.inner.weights.clone()
+    }
+
+    #[getter]
+    fn entropy(&self) -> f64 {
+        self.inner.entropy
+    }
+
+    #[getter]
+    fn lmsr_cost(&self) -> f64 {
+        self.inner.lmsr_cost
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "CategoricalConsensus(market_id={:?}, probs={:?}, effective_n={:.3})",
+            self.inner.market_id, self.inner.probs, self.inner.effective_n
+        )
+    }
+}
+
+#[pyclass(name = "CategoricalSettlement", module = "brierbook", frozen)]
+#[derive(Debug, Clone)]
+pub struct PyCategoricalSettlement {
+    inner: CoreCatSettlement,
+}
+
+#[pymethods]
+impl PyCategoricalSettlement {
+    #[getter]
+    fn market_id(&self) -> &str {
+        &self.inner.market_id
+    }
+
+    #[getter]
+    fn outcome(&self) -> usize {
+        self.inner.outcome
+    }
+
+    #[getter]
+    fn probs(&self) -> Vec<f64> {
+        self.inner.probs.clone()
+    }
+
+    #[getter]
+    fn scores(&self) -> BTreeMap<String, f64> {
+        self.inner.scores.clone()
+    }
+
+    #[getter]
+    fn bankrolls(&self) -> BTreeMap<String, f64> {
+        self.inner.bankrolls.clone()
+    }
+
+    #[getter]
+    fn market_brier_loss(&self) -> f64 {
+        self.inner.market_brier_loss
+    }
+
+    #[getter]
+    fn market_log_loss(&self) -> f64 {
+        self.inner.market_log_loss
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "CategoricalSettlement(market_id={:?}, outcome={}, market_brier_loss={:.5})",
+            self.inner.market_id, self.inner.outcome, self.inner.market_brier_loss
+        )
+    }
+}
+
+#[pyclass(name = "CategoricalMarket", module = "brierbook")]
+pub struct PyCategoricalMarket {
+    inner: CoreCatMarket,
+}
+
+#[pymethods]
+impl PyCategoricalMarket {
+    #[new]
+    #[pyo3(signature = (judges, n_outcomes, initial_bankroll=100.0, liquidity_b=50.0, kelly_fraction=0.25, corr_penalty=1.0, shrinkage_k=10.0, bankroll_floor=1.0, scoring_rule="brier", forgetting_factor=1.0, extremization=1.0, use_cholesky=false, max_settled_history=100000))]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        judges: Vec<String>,
+        n_outcomes: usize,
+        initial_bankroll: f64,
+        liquidity_b: f64,
+        kelly_fraction: f64,
+        corr_penalty: f64,
+        shrinkage_k: f64,
+        bankroll_floor: f64,
+        scoring_rule: &str,
+        forgetting_factor: f64,
+        extremization: f64,
+        use_cholesky: bool,
+        max_settled_history: usize,
+    ) -> PyResult<Self> {
+        let parsed_rule = ScoringRule::from_str(scoring_rule).map_err(to_py_err)?;
+        let inner = CoreCatMarket::with_options(
+            judges,
+            n_outcomes,
+            initial_bankroll,
+            liquidity_b,
+            kelly_fraction,
+            corr_penalty,
+            shrinkage_k,
+            bankroll_floor,
+            parsed_rule,
+            forgetting_factor,
+            extremization,
+            use_cholesky,
+            max_settled_history,
+        )
+        .map_err(to_py_err)?;
+        Ok(Self { inner })
+    }
+
+    #[getter]
+    fn n_outcomes(&self) -> usize {
+        self.inner.n_outcomes()
+    }
+
+    fn quote(
+        &mut self,
+        market_id: String,
+        predictions: BTreeMap<String, Vec<f64>>,
+    ) -> PyResult<PyCategoricalConsensus> {
+        let inner = self
+            .inner
+            .quote(market_id, &predictions)
+            .map_err(to_py_err)?;
+        Ok(PyCategoricalConsensus { inner })
+    }
+
+    fn submit_forecast(
+        &mut self,
+        market_id: String,
+        judge_id: &str,
+        probs: Vec<f64>,
+    ) -> PyResult<PyCategoricalConsensus> {
+        let inner = self
+            .inner
+            .submit_forecast(market_id, judge_id, &probs)
+            .map_err(to_py_err)?;
+        Ok(PyCategoricalConsensus { inner })
+    }
+
+    fn settle(&mut self, market_id: &str, outcome: isize) -> PyResult<PyCategoricalSettlement> {
+        let Ok(u_out) = usize::try_from(outcome) else {
+            return Err(PyValueError::new_err(format!(
+                "invalid categorical outcome: {outcome} (must be >= 0)"
+            )));
+        };
+        let inner = self.inner.settle(market_id, u_out).map_err(to_py_err)?;
+        Ok(PyCategoricalSettlement { inner })
+    }
+
+    fn judge_stats(&self) -> BTreeMap<String, PyJudgeStats> {
+        self.inner
+            .judge_stats()
+            .into_iter()
+            .map(|(k, inner)| (k, PyJudgeStats { inner }))
+            .collect()
+    }
+
+    fn residual_correlation(&self, judge_a: &str, judge_b: &str) -> PyResult<f64> {
+        self.inner
+            .residual_correlation(judge_a, judge_b)
+            .map_err(to_py_err)
+    }
+
+    fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
+        PyBytes::new(py, &self.inner.to_bytes())
+    }
+
+    #[staticmethod]
+    fn from_bytes(data: &[u8]) -> PyResult<Self> {
+        let inner = CoreCatMarket::from_bytes(data).map_err(to_py_err)?;
+        Ok(Self { inner })
+    }
+
+    fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<(PyObject, (Bound<'py, PyBytes>,))> {
+        let cls = py.get_type::<Self>();
+        let from_bytes = cls.getattr("from_bytes")?.unbind();
+        Ok((from_bytes, (self.to_bytes(py),)))
+    }
+}
+
 fn check_bts_reports(reports: Vec<isize>) -> PyResult<Vec<usize>> {
     let mut checked = Vec::with_capacity(reports.len());
     for (idx, r) in reports.into_iter().enumerate() {
@@ -363,6 +578,9 @@ fn score_rbts(
 fn _brierbook(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyConsensus>()?;
     m.add_class::<PySettlementReport>()?;
+    m.add_class::<PyCategoricalConsensus>()?;
+    m.add_class::<PyCategoricalSettlement>()?;
+    m.add_class::<PyCategoricalMarket>()?;
     m.add_class::<PyJudgeStats>()?;
     m.add_class::<PyBtsResult>()?;
     m.add_class::<PyMarket>()?;

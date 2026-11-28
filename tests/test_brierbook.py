@@ -215,9 +215,62 @@ def test_extreme_probability_clipping_partial_participation_and_symmetry() -> No
     )
 
 
+def test_categorical_market_simplex_decloning_and_pickle() -> None:
+    import pickle
+
+    cm = brierbook.CategoricalMarket(
+        ["cal", "clone_1", "clone_2", "clone_3"],
+        n_outcomes=3,
+        initial_bankroll=100.0,
+        shrinkage_k=2.0,
+        use_cholesky=True,
+    )
+    for t in range(24):
+        ans = t % 3
+        cal_vec = [0.05, 0.05, 0.05]
+        cal_vec[ans] = 0.90
+        wrong = (ans + 1) % 3
+        clone_vec = [0.10, 0.10, 0.10]
+        clone_vec[wrong] = 0.80
+        cm.quote(
+            f"c_{t}",
+            {
+                "cal": cal_vec,
+                "clone_1": clone_vec,
+                "clone_2": clone_vec,
+                "clone_3": clone_vec,
+            },
+        )
+        cm.settle(f"c_{t}", ans)
+
+    c_quote = cm.quote(
+        "probe",
+        {
+            "cal": [0.80, 0.10, 0.10],
+            "clone_1": [0.10, 0.80, 0.10],
+            "clone_2": [0.10, 0.80, 0.10],
+            "clone_3": [0.10, 0.80, 0.10],
+        },
+    )
+    assert math.isclose(sum(c_quote.probs), 1.0, abs_tol=1e-12)
+    assert c_quote.probs[0] > c_quote.probs[1]
+    assert c_quote.effective_n < 2.5
+
+    restored = pickle.loads(pickle.dumps(cm))
+    assert restored.n_outcomes == 3
+    assert math.isclose(
+        restored.residual_correlation("clone_1", "clone_2"),
+        cm.residual_correlation("clone_1", "clone_2"),
+        abs_tol=1e-12,
+    )
+
+
 def test_public_exports() -> None:
     assert set(brierbook.__all__) == {
         "BtsResult",
+        "CategoricalConsensus",
+        "CategoricalMarket",
+        "CategoricalSettlement",
         "Consensus",
         "JudgeStats",
         "Market",

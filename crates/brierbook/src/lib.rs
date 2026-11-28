@@ -44,6 +44,7 @@ const PROB_EPS: f64 = 1e-6;
 const SIMPLEX_TOL: f64 = 1e-4;
 const DEFAULT_MAX_SETTLED_HISTORY: usize = 100_000;
 const SNAP_BRIERBOOK: &[u8; 4] = b"BB02";
+const SNAP_CAT_BRIERBOOK: &[u8; 4] = b"BC03";
 
 /// Errors returned by `brierbook` constructors, market operations, and BTS/RBTS scoring.
 #[derive(Debug, Clone, PartialEq, Error)]
@@ -86,6 +87,12 @@ pub enum BrierbookError {
     UnknownMarket(String),
     #[error("invalid outcome: {0} (must be 0 or 1)")]
     InvalidOutcome(u8),
+    #[error("categorical market requires n_outcomes >= 2 (got {0})")]
+    InvalidOutcomeCount(usize),
+    #[error("invalid categorical outcome: {outcome} (must be < {n_outcomes})")]
+    InvalidCategoricalOutcome { outcome: usize, n_outcomes: usize },
+    #[error("invalid probability simplex for judge '{judge}' (must have length {expected_k}, finite in [0, 1], summing to 1)")]
+    InvalidSimplex { judge: String, expected_k: usize },
     #[error("BTS requires at least 2 judges (RBTS requires >= 3) and matching lengths (got reports={reports}, preds={preds})")]
     InvalidBtsShape { reports: usize, preds: usize },
     #[error("BTS requires at least 2 options (got {0})")]
@@ -1275,6 +1282,557 @@ pub fn score_rbts(
         information_scores,
         prediction_scores,
     ))
+}
+
+/// Multi-class consensus quote on the `K`-outcome probability simplex `\Delta^{K-1}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CategoricalConsensus {
+    pub market_id: String,
+    pub probs: Vec<f64>,
+    pub effective_n: f64,
+    pub weights: BTreeMap<String, f64>,
+    pub entropy: f64,
+    pub lmsr_cost: f64,
+}
+
+/// Multi-class proper-scoring settlement report on `\Delta^{K-1}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CategoricalSettlement {
+    pub market_id: String,
+    pub outcome: usize,
+    pub probs: Vec<f64>,
+    pub scores: BTreeMap<String, f64>,
+    pub bankrolls: BTreeMap<String, f64>,
+    pub market_brier_loss: f64,
+    pub market_log_loss: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct OpenCatMarket {
+    probs: Vec<f64>,
+    raw_forecasts: BTreeMap<usize, Vec<f64>>,
+    active_entries: Vec<(usize, Vec<f64>, Vec<f64>, f64)>, // (judge_idx, norm_raw, clipped, raw_weight)
+}
+
+/// Multi-class correlation-discounted LMSR forecasting market on the `K`-outcome simplex `\Delta^{K-1}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CategoricalMarket {
+    n_outcomes: usize,
+    core: Market,
+    open_cat: HashMap<String, OpenCatMarket>,
+}
+
+impl CategoricalMarket {
+    /// Construct a stationary `K`-outcome [`CategoricalMarket`] (`n_outcomes >= 2`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        judges: Vec<String>,
+        n_outcomes: usize,
+        initial_bankroll: f64,
+        liquidity_b: f64,
+        kelly_fraction: f64,
+        corr_penalty: f64,
+        shrinkage_k: f64,
+        bankroll_floor: f64,
+        scoring_rule: ScoringRule,
+    ) -> Result<Self, BrierbookError> {
+        Self::with_options(
+            judges,
+            n_outcomes,
+            initial_bankroll,
+            liquidity_b,
+            kelly_fraction,
+            corr_penalty,
+            shrinkage_k,
+            bankroll_floor,
+            scoring_rule,
+            1.0,
+            1.0,
+            false,
+            DEFAULT_MAX_SETTLED_HISTORY,
+        )
+    }
+
+    /// Construct a `K`-outcome [`CategoricalMarket`] with explicit Cholesky, extremization, and EWMA options.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_options(
+        judges: Vec<String>,
+        n_outcomes: usize,
+        initial_bankroll: f64,
+        liquidity_b: f64,
+        kelly_fraction: f64,
+        corr_penalty: f64,
+        shrinkage_k: f64,
+        bankroll_floor: f64,
+        scoring_rule: ScoringRule,
+        forgetting_factor: f64,
+        extremization: f64,
+        use_cholesky: bool,
+        max_settled_history: usize,
+    ) -> Result<Self, BrierbookError> {
+        if !(2..=10_000).contains(&n_outcomes) {
+            return Err(BrierbookError::InvalidOutcomeCount(n_outcomes));
+        }
+        let core = Market::with_options(
+            judges,
+            initial_bankroll,
+            liquidity_b,
+            kelly_fraction,
+            corr_penalty,
+            shrinkage_k,
+            bankroll_floor,
+            scoring_rule,
+            forgetting_factor,
+            extremization,
+            use_cholesky,
+            max_settled_history,
+        )?;
+        Ok(Self {
+            n_outcomes,
+            core,
+            open_cat: HashMap::new(),
+        })
+    }
+
+    #[must_use]
+    pub const fn n_outcomes(&self) -> usize {
+        self.n_outcomes
+    }
+
+    fn validate_simplex(&self, judge_id: &str, vec_p: &[f64]) -> Result<Vec<f64>, BrierbookError> {
+        if vec_p.len() != self.n_outcomes {
+            return Err(BrierbookError::InvalidSimplex {
+                judge: judge_id.to_owned(),
+                expected_k: self.n_outcomes,
+            });
+        }
+        let mut sum = 0.0_f64;
+        for &v in vec_p {
+            if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                return Err(BrierbookError::InvalidSimplex {
+                    judge: judge_id.to_owned(),
+                    expected_k: self.n_outcomes,
+                });
+            }
+            sum += v;
+        }
+        if (sum - 1.0).abs() > SIMPLEX_TOL || sum <= 0.0 {
+            return Err(BrierbookError::InvalidSimplex {
+                judge: judge_id.to_owned(),
+                expected_k: self.n_outcomes,
+            });
+        }
+        Ok(vec_p.iter().map(|&v| v / sum).collect())
+    }
+
+    fn clip_simplex(norm_p: &[f64]) -> Vec<f64> {
+        let mut clipped: Vec<f64> = norm_p
+            .iter()
+            .map(|&v| v.clamp(PROB_EPS, 1.0 - PROB_EPS))
+            .collect();
+        let s: f64 = clipped.iter().sum();
+        for v in &mut clipped {
+            *v /= s;
+        }
+        clipped
+    }
+
+    fn compute_cat_consensus(
+        &mut self,
+        market_id: String,
+        raw_forecasts: BTreeMap<usize, Vec<f64>>,
+    ) -> CategoricalConsensus {
+        let k = self.n_outcomes;
+        let sorted_indices: Vec<usize> = raw_forecasts.keys().copied().collect();
+        let (raw_weights, effective_n) = self.core.active_weights_and_neff(&sorted_indices);
+        let weight_sum: f64 = raw_weights.iter().sum();
+
+        let mut log_pool = vec![0.0_f64; k];
+        let mut norm_weights_map = BTreeMap::new();
+        let mut active_entries = Vec::with_capacity(sorted_indices.len());
+
+        for (pos, &idx) in sorted_indices.iter().enumerate() {
+            let w = raw_weights[pos];
+            let w_norm = w / weight_sum;
+            let raw_vec = raw_forecasts[&idx].clone();
+            let clip_vec = Self::clip_simplex(&raw_vec);
+            for c in 0..k {
+                log_pool[c] += w_norm * clip_vec[c].ln();
+            }
+            norm_weights_map.insert(self.core.judge_ids[idx].clone(), w_norm);
+            active_entries.push((idx, raw_vec, clip_vec, w));
+        }
+
+        let mean_log: f64 = log_pool.iter().sum::<f64>() / (k as f64);
+        let mut logits = vec![0.0_f64; k];
+        let mut max_logit = f64::NEG_INFINITY;
+        for c in 0..k {
+            let z = self.core.extremization * (log_pool[c] - mean_log);
+            logits[c] = z;
+            if z > max_logit {
+                max_logit = z;
+            }
+        }
+        let lse = max_logit
+            + logits
+                .iter()
+                .map(|&z| (z - max_logit).exp())
+                .sum::<f64>()
+                .ln();
+        let probs: Vec<f64> = logits.iter().map(|&z| (z - lse).exp()).collect();
+
+        // Multi-class LMSR cost C(q) = b * ln(sum_c exp(q_c / b)) with centered q_c = b * logits[c]
+        let lmsr_cost = self.core.liquidity_b * lse;
+        let entropy: f64 = probs
+            .iter()
+            .filter(|&&p| p > 0.0)
+            .map(|&p| -p * p.ln())
+            .sum();
+
+        self.open_cat.insert(
+            market_id.clone(),
+            OpenCatMarket {
+                probs: probs.clone(),
+                raw_forecasts,
+                active_entries,
+            },
+        );
+
+        CategoricalConsensus {
+            market_id,
+            probs,
+            effective_n,
+            weights: norm_weights_map,
+            entropy,
+            lmsr_cost,
+        }
+    }
+
+    /// Aggregate active judge `K`-class probability distributions into a de-cloned simplex consensus.
+    pub fn quote(
+        &mut self,
+        market_id: impl Into<String>,
+        predictions: &BTreeMap<String, Vec<f64>>,
+    ) -> Result<CategoricalConsensus, BrierbookError> {
+        let market_id = market_id.into();
+        if market_id.trim().is_empty() {
+            return Err(BrierbookError::EmptyMarketId);
+        }
+        if self.core.settled_markets.contains(&market_id) {
+            return Err(BrierbookError::MarketAlreadySettled(market_id));
+        }
+        if predictions.is_empty() {
+            return Err(BrierbookError::EmptyPredictions(market_id));
+        }
+
+        let mut raw_forecasts = BTreeMap::new();
+        for (jid, vec_p) in predictions {
+            let Some(&idx) = self.core.judge_index.get(jid.as_str()) else {
+                return Err(BrierbookError::UnknownJudge(jid.clone()));
+            };
+            let norm_p = self.validate_simplex(jid, vec_p)?;
+            raw_forecasts.insert(idx, norm_p);
+        }
+        Ok(self.compute_cat_consensus(market_id, raw_forecasts))
+    }
+
+    /// Submit or update a single judge's `K`-class forecast asynchronously.
+    pub fn submit_forecast(
+        &mut self,
+        market_id: impl Into<String>,
+        judge_id: &str,
+        probs: &[f64],
+    ) -> Result<CategoricalConsensus, BrierbookError> {
+        let market_id = market_id.into();
+        if market_id.trim().is_empty() {
+            return Err(BrierbookError::EmptyMarketId);
+        }
+        if self.core.settled_markets.contains(&market_id) {
+            return Err(BrierbookError::MarketAlreadySettled(market_id));
+        }
+        let Some(&idx) = self.core.judge_index.get(judge_id) else {
+            return Err(BrierbookError::UnknownJudge(judge_id.to_owned()));
+        };
+        let norm_p = self.validate_simplex(judge_id, probs)?;
+        let mut raw_forecasts = self
+            .open_cat
+            .remove(&market_id)
+            .map(|om| om.raw_forecasts)
+            .unwrap_or_default();
+        raw_forecasts.insert(idx, norm_p);
+        Ok(self.compute_cat_consensus(market_id, raw_forecasts))
+    }
+
+    /// Settle an open categorical market against `outcome in 0..n_outcomes`.
+    pub fn settle(
+        &mut self,
+        market_id: &str,
+        outcome: usize,
+    ) -> Result<CategoricalSettlement, BrierbookError> {
+        if market_id.trim().is_empty() {
+            return Err(BrierbookError::EmptyMarketId);
+        }
+        if outcome >= self.n_outcomes {
+            return Err(BrierbookError::InvalidCategoricalOutcome {
+                outcome,
+                n_outcomes: self.n_outcomes,
+            });
+        }
+        if self.core.settled_markets.contains(market_id) {
+            return Err(BrierbookError::MarketAlreadySettled(market_id.to_owned()));
+        }
+        let Some(open) = self.open_cat.remove(market_id) else {
+            return Err(BrierbookError::UnknownMarket(market_id.to_owned()));
+        };
+
+        let k = self.n_outcomes;
+        let weight_sum: f64 = open.active_entries.iter().map(|e| e.3).sum();
+        let mut raw_scores = Vec::with_capacity(open.active_entries.len());
+        let mut s_bar = 0.0_f64;
+
+        for (idx, raw_p, clip_p, w) in &open.active_entries {
+            let mut sq_sum = 0.0_f64;
+            for (c, &pc) in raw_p.iter().enumerate() {
+                let target = if c == outcome { 1.0 } else { 0.0 };
+                sq_sum += (pc - target).powi(2);
+            }
+            let brier_loss = 0.5 * sq_sum;
+            let score = match self.core.scoring_rule {
+                ScoringRule::Brier => -brier_loss,
+                ScoringRule::Log => clip_p[outcome].ln(),
+            };
+            self.core.settled_counts[*idx] += 1;
+            self.core.cum_scores[*idx] += score;
+            self.core.cum_brier_losses[*idx] += brier_loss;
+            s_bar += (*w / weight_sum) * score;
+            raw_scores.push(score);
+        }
+
+        let mut scores_map = BTreeMap::new();
+        for ((idx, _, _, _), &s_i) in open.active_entries.iter().zip(raw_scores.iter()) {
+            let updated = (self.core.bankrolls[*idx]
+                * (self.core.kelly_fraction * (s_i - s_bar)).exp())
+            .max(self.core.bankroll_floor);
+            self.core.bankrolls[*idx] = updated;
+            scores_map.insert(self.core.judge_ids[*idx].clone(), s_i);
+        }
+
+        let m = self.core.judge_ids.len();
+        let ff = self.core.forgetting_factor;
+        for a in 0..open.active_entries.len() {
+            let (i, ref rpi, _, _) = open.active_entries[a];
+            for b in (a + 1)..open.active_entries.len() {
+                let (j, ref rpj, _, _) = open.active_entries[b];
+                let (lo, hi, p_lo, p_hi) = if i < j {
+                    (i, j, rpi, rpj)
+                } else {
+                    (j, i, rpj, rpi)
+                };
+                let mut norm_lo = 0.0_f64;
+                let mut norm_hi = 0.0_f64;
+                let mut dot = 0.0_f64;
+                for c in 0..k {
+                    let t = if c == outcome { 1.0 } else { 0.0 };
+                    let rl = p_lo[c] - t;
+                    let rh = p_hi[c] - t;
+                    norm_lo += rl * rl;
+                    norm_hi += rh * rh;
+                    dot += rl * rh;
+                }
+                let pm = &mut self.core.pair_moments[lo * m + hi];
+                pm.eff_n = ff * pm.eff_n + 1.0;
+                pm.m2_i = ff * pm.m2_i + norm_lo;
+                pm.m2_j = ff * pm.m2_j + norm_hi;
+                pm.cov_ij = ff * pm.cov_ij + dot;
+            }
+        }
+
+        let mid_owned = market_id.to_owned();
+        if self.core.settled_markets.len() >= self.core.max_settled_history {
+            if let Some(oldest) = self.core.settled_fifo.pop_front() {
+                self.core.settled_markets.remove(&oldest);
+            }
+        }
+        self.core.settled_markets.insert(mid_owned.clone());
+        self.core.settled_fifo.push_back(mid_owned.clone());
+
+        let mut bankrolls_map = BTreeMap::new();
+        for (idx, id) in self.core.judge_ids.iter().enumerate() {
+            bankrolls_map.insert(id.clone(), self.core.bankrolls[idx]);
+        }
+
+        let mut m_sq = 0.0_f64;
+        for (c, &pc) in open.probs.iter().enumerate() {
+            let t = if c == outcome { 1.0 } else { 0.0 };
+            m_sq += (pc - t).powi(2);
+        }
+        let market_brier_loss = 0.5 * m_sq;
+        let market_log_loss = -open.probs[outcome].clamp(PROB_EPS, 1.0 - PROB_EPS).ln();
+
+        Ok(CategoricalSettlement {
+            market_id: mid_owned,
+            outcome,
+            probs: open.probs,
+            scores: scores_map,
+            bankrolls: bankrolls_map,
+            market_brier_loss,
+            market_log_loss,
+        })
+    }
+
+    #[must_use]
+    pub fn judge_stats(&self) -> BTreeMap<String, JudgeStats> {
+        self.core.judge_stats()
+    }
+
+    pub fn residual_correlation(
+        &self,
+        judge_a: &str,
+        judge_b: &str,
+    ) -> Result<f64, BrierbookError> {
+        self.core.residual_correlation(judge_a, judge_b)
+    }
+
+    #[must_use]
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut buf = Vec::new();
+        buf.extend_from_slice(SNAP_CAT_BRIERBOOK);
+        buf.extend_from_slice(&(self.n_outcomes as u64).to_le_bytes());
+        let core_b = self.core.to_bytes();
+        buf.extend_from_slice(&(core_b.len() as u64).to_le_bytes());
+        buf.extend_from_slice(&core_b);
+
+        let mut keys: Vec<&String> = self.open_cat.keys().collect();
+        keys.sort();
+        buf.extend_from_slice(&(keys.len() as u64).to_le_bytes());
+        for mid in keys {
+            let om = &self.open_cat[mid];
+            buf.extend_from_slice(&(mid.len() as u64).to_le_bytes());
+            buf.extend_from_slice(mid.as_bytes());
+            for &p in &om.probs {
+                buf.extend_from_slice(&p.to_le_bytes());
+            }
+            buf.extend_from_slice(&(om.raw_forecasts.len() as u64).to_le_bytes());
+            for (&j_idx, vec_p) in &om.raw_forecasts {
+                buf.extend_from_slice(&(j_idx as u64).to_le_bytes());
+                for &p in vec_p {
+                    buf.extend_from_slice(&p.to_le_bytes());
+                }
+            }
+            buf.extend_from_slice(&(om.active_entries.len() as u64).to_le_bytes());
+            for (j_idx, raw_p, clip_p, w) in &om.active_entries {
+                buf.extend_from_slice(&(*j_idx as u64).to_le_bytes());
+                for &p in raw_p {
+                    buf.extend_from_slice(&p.to_le_bytes());
+                }
+                for &p in clip_p {
+                    buf.extend_from_slice(&p.to_le_bytes());
+                }
+                buf.extend_from_slice(&w.to_le_bytes());
+            }
+        }
+        buf
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, BrierbookError> {
+        if bytes.len() < 20 || &bytes[..4] != SNAP_CAT_BRIERBOOK {
+            return Err(BrierbookError::InvalidSnapshot("bad categorical magic"));
+        }
+        let mut pos = 4_usize;
+        let rd_u64 = |b: &[u8], p: &mut usize| -> Result<u64, BrierbookError> {
+            if *p + 8 > b.len() {
+                return Err(BrierbookError::InvalidSnapshot("unexpected EOF"));
+            }
+            let mut a = [0_u8; 8];
+            a.copy_from_slice(&b[*p..*p + 8]);
+            *p += 8;
+            Ok(u64::from_le_bytes(a))
+        };
+        let rd_f64 = |b: &[u8], p: &mut usize| -> Result<f64, BrierbookError> {
+            let v = f64::from_bits(rd_u64(b, p)?);
+            if !v.is_finite() {
+                return Err(BrierbookError::InvalidSnapshot("non-finite float"));
+            }
+            Ok(v)
+        };
+
+        let n_outcomes = usize::try_from(rd_u64(bytes, &mut pos)?)
+            .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+        if !(2..=10_000).contains(&n_outcomes) {
+            return Err(BrierbookError::InvalidOutcomeCount(n_outcomes));
+        }
+        let core_len = usize::try_from(rd_u64(bytes, &mut pos)?)
+            .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+        if pos + core_len > bytes.len() {
+            return Err(BrierbookError::InvalidSnapshot("core slice EOF"));
+        }
+        let core = Market::from_bytes(&bytes[pos..pos + core_len])?;
+        pos += core_len;
+
+        let n_open = usize::try_from(rd_u64(bytes, &mut pos)?)
+            .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+        let mut open_cat = HashMap::with_capacity(n_open);
+        for _ in 0..n_open {
+            let mlen = usize::try_from(rd_u64(bytes, &mut pos)?)
+                .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+            if pos + mlen > bytes.len() {
+                return Err(BrierbookError::InvalidSnapshot("mid EOF"));
+            }
+            let mid = std::str::from_utf8(&bytes[pos..pos + mlen])
+                .map_err(|_| BrierbookError::InvalidSnapshot("invalid UTF-8"))?
+                .to_owned();
+            pos += mlen;
+            let mut probs = Vec::with_capacity(n_outcomes);
+            for _ in 0..n_outcomes {
+                probs.push(rd_f64(bytes, &mut pos)?);
+            }
+            let nf = usize::try_from(rd_u64(bytes, &mut pos)?)
+                .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+            let mut raw_forecasts = BTreeMap::new();
+            for _ in 0..nf {
+                let j_idx = usize::try_from(rd_u64(bytes, &mut pos)?)
+                    .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+                let mut vp = Vec::with_capacity(n_outcomes);
+                for _ in 0..n_outcomes {
+                    vp.push(rd_f64(bytes, &mut pos)?);
+                }
+                raw_forecasts.insert(j_idx, vp);
+            }
+            let na = usize::try_from(rd_u64(bytes, &mut pos)?)
+                .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+            let mut active_entries = Vec::with_capacity(na);
+            for _ in 0..na {
+                let j_idx = usize::try_from(rd_u64(bytes, &mut pos)?)
+                    .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+                let mut raw_p = Vec::with_capacity(n_outcomes);
+                for _ in 0..n_outcomes {
+                    raw_p.push(rd_f64(bytes, &mut pos)?);
+                }
+                let mut clip_p = Vec::with_capacity(n_outcomes);
+                for _ in 0..n_outcomes {
+                    clip_p.push(rd_f64(bytes, &mut pos)?);
+                }
+                let w = rd_f64(bytes, &mut pos)?;
+                active_entries.push((j_idx, raw_p, clip_p, w));
+            }
+            open_cat.insert(
+                mid,
+                OpenCatMarket {
+                    probs,
+                    raw_forecasts,
+                    active_entries,
+                },
+            );
+        }
+        if pos != bytes.len() {
+            return Err(BrierbookError::InvalidSnapshot("trailing bytes"));
+        }
+        Ok(Self {
+            n_outcomes,
+            core,
+            open_cat,
+        })
+    }
 }
 
 #[cfg(test)]
