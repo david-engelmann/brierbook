@@ -5,6 +5,36 @@ All notable changes to `brierbook` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Snapshot deserialization could be driven into an allocation
+  abort by a corrupt count field.** `Market::from_bytes` and
+  `CategoricalMarket::from_bytes` fed wire counts (`n_settled`,
+  `n_open`, per-market forecast and active-entry counts) directly
+  into `Vec`/`HashMap::with_capacity`, and the pair-moment block
+  pre-allocated `48 * m^2` bytes for a judge count `m` allowed up
+  to 10,000. A single mutated length byte produced a snapshot
+  requesting ~3.6e14 bytes, aborting the process instead of
+  returning `InvalidSnapshot`. Found by the Phase 1 mutation fuzz.
+  Every count is now bounded by the remaining input bytes (the
+  pair-moment block by its exact 48-bytes-per-entry wire size)
+  before any allocation.
+
+### Added
+- Phase 1 correctness hardening (brief §5, gates G1–G4):
+  `crates/brierbook/tests/phase1_oracles.rs` (10 tests) checks
+  categorical simplex membership and outcome-permutation
+  equivariance, the exact K = 2 reduction to the binary market,
+  the bankroll floor across 200 adversarial settlements with
+  closed-form Brier/log market losses and per-judge scores, BTS
+  score decomposition against Prelec's definitions (mean
+  information score = KL >= 0, mean prediction score <= 0 by
+  Gibbs), RBTS symmetry and judge-permutation equivariance, LMSR
+  cost/shift/price identities, and 10,000-mutation `from_bytes`
+  fuzzes of both market types that must never panic. Test counts:
+  **13 Rust** (3 unit + 10 integration), **12 Python**.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

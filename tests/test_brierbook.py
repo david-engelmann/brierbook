@@ -278,3 +278,37 @@ def test_public_exports() -> None:
         "score_bts",
         "score_rbts",
     }
+
+
+def test_k2_reduction_python() -> None:
+    judges = ["j0", "j1", "j2"]
+    bin_m = brierbook.Market(judges, 100.0, 10.0, 0.5, 0.0, 0.0, 1.0, "brier")
+    cat_m = brierbook.CategoricalMarket(judges, 2, 100.0, 10.0, 0.5, 0.0, 0.0, 1.0, "brier")
+    preds = {"j0": 0.7, "j1": 0.4, "j2": 0.55}
+    qb = bin_m.quote("m1", preds)
+    qc = None
+    for j, p in preds.items():
+        qc = cat_m.submit_forecast("m1", j, [1 - p, p])
+    assert qc is not None
+    assert math.isclose(qc.probs[1], qb.p_market, abs_tol=1e-12)
+    assert math.isclose(sum(qc.probs), 1.0, abs_tol=1e-12)
+
+
+def test_bts_unanimous_anchor_python() -> None:
+    res = brierbook.score_bts([0, 0, 0], [[0.8, 0.2]] * 3)
+    for s in res.judge_scores:
+        assert abs(s) <= 0.01
+    res_r = brierbook.score_rbts([1, 1, 1, 1], [[0.3, 0.7]] * 4)
+    assert all(math.isclose(s, res_r.judge_scores[0], abs_tol=1e-12) for s in res_r.judge_scores)
+
+
+def test_bankroll_floor_python() -> None:
+    m = brierbook.Market(["a", "b"], 50.0, 10.0, 1.0, 0.0, 0.0, 5.0, "brier")
+    for t in range(30):
+        mid = f"m{t}"
+        m.quote(mid, {"a": 0.99, "b": 0.01})
+        rep = m.settle(mid, t % 2)
+        assert all(b >= 5.0 - 1e-9 for b in rep.bankrolls.values())
+        assert math.isclose(
+            rep.market_brier_loss, (rep.p_market - float(t % 2)) ** 2, abs_tol=1e-9
+        )

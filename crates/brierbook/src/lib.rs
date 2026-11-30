@@ -934,6 +934,15 @@ impl Market {
         for _ in 0..m {
             cum_brier_losses.push(rd_f64(bytes, &mut pos)?);
         }
+        // Each pair-moment occupies exactly 48 wire bytes; a count
+        // inconsistent with the remaining input is corrupt. (An
+        // unchecked count here previously let a mutated snapshot
+        // drive a multi-GB allocation attempt.)
+        if (m as u128 * m as u128) * 48 > (bytes.len() - pos) as u128 {
+            return Err(BrierbookError::InvalidSnapshot(
+                "pair-moment count exceeds remaining bytes",
+            ));
+        }
         let mut pair_moments = Vec::with_capacity(m * m);
         for _ in 0..(m * m) {
             pair_moments.push(PairMoments {
@@ -965,6 +974,11 @@ impl Market {
         let max_settled_history = rd_usize(bytes, &mut pos)?.max(1);
 
         let n_settled = rd_usize(bytes, &mut pos)?;
+        if n_settled > bytes.len() - pos {
+            return Err(BrierbookError::InvalidSnapshot(
+                "settled count exceeds remaining bytes",
+            ));
+        }
         let mut settled_fifo = VecDeque::with_capacity(n_settled);
         let mut settled_markets = HashSet::with_capacity(n_settled);
         for _ in 0..n_settled {
@@ -974,11 +988,21 @@ impl Market {
         }
 
         let n_open = rd_usize(bytes, &mut pos)?;
+        if n_open > bytes.len() - pos {
+            return Err(BrierbookError::InvalidSnapshot(
+                "open-market count exceeds remaining bytes",
+            ));
+        }
         let mut open_markets = HashMap::with_capacity(n_open);
         for _ in 0..n_open {
             let mid = rd_str(bytes, &mut pos)?;
             let p_market = rd_f64(bytes, &mut pos)?;
             let nf = rd_usize(bytes, &mut pos)?;
+            if nf > bytes.len() - pos {
+                return Err(BrierbookError::InvalidSnapshot(
+                    "forecast count exceeds remaining bytes",
+                ));
+            }
             let mut raw_forecasts = BTreeMap::new();
             for _ in 0..nf {
                 let j_idx = rd_usize(bytes, &mut pos)?;
@@ -986,6 +1010,11 @@ impl Market {
                 raw_forecasts.insert(j_idx, rp);
             }
             let na = rd_usize(bytes, &mut pos)?;
+            if na > bytes.len() - pos {
+                return Err(BrierbookError::InvalidSnapshot(
+                    "active-entry count exceeds remaining bytes",
+                ));
+            }
             let mut active_entries = Vec::with_capacity(na);
             for _ in 0..na {
                 active_entries.push((
@@ -1771,6 +1800,11 @@ impl CategoricalMarket {
 
         let n_open = usize::try_from(rd_u64(bytes, &mut pos)?)
             .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+        if n_open > bytes.len() - pos {
+            return Err(BrierbookError::InvalidSnapshot(
+                "open-market count exceeds remaining bytes",
+            ));
+        }
         let mut open_cat = HashMap::with_capacity(n_open);
         for _ in 0..n_open {
             let mlen = usize::try_from(rd_u64(bytes, &mut pos)?)
@@ -1788,6 +1822,11 @@ impl CategoricalMarket {
             }
             let nf = usize::try_from(rd_u64(bytes, &mut pos)?)
                 .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+            if nf > bytes.len() - pos {
+                return Err(BrierbookError::InvalidSnapshot(
+                    "forecast count exceeds remaining bytes",
+                ));
+            }
             let mut raw_forecasts = BTreeMap::new();
             for _ in 0..nf {
                 let j_idx = usize::try_from(rd_u64(bytes, &mut pos)?)
@@ -1800,6 +1839,11 @@ impl CategoricalMarket {
             }
             let na = usize::try_from(rd_u64(bytes, &mut pos)?)
                 .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+            if na > bytes.len() - pos {
+                return Err(BrierbookError::InvalidSnapshot(
+                    "active-entry count exceeds remaining bytes",
+                ));
+            }
             let mut active_entries = Vec::with_capacity(na);
             for _ in 0..na {
                 let j_idx = usize::try_from(rd_u64(bytes, &mut pos)?)
