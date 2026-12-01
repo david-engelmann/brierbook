@@ -142,7 +142,26 @@ let _report = cm.settle("triage_42", 0).unwrap();
 ```
 
 > [!NOTE]
-> Categorical residual correlation is currently an uncentered inner product of residual vectors, unlike the centered Welford estimator in binary `Market`. A centered estimator is planned for v0.4.
+> Categorical residual correlation is the centered Welford estimator, consistent with binary `Market` (see "New in v0.4.0" below). Before v0.4.0 it was an uncentered inner product of residual vectors, which mistook a shared bias for correlation.
+
+### New in v0.4.0: Calibration Reports and Centered Categorical Correlation
+
+`calibration_report(judge_id)` on both markets returns a `CalibrationReport`: ten equal-width reliability bins over the judge's settled forecasts (per bin: count, mean stated probability, observed frequency), the observation count, and the expected and maximum calibration errors (`ece`, `mce`). The binary market records one observation per settled market; the categorical market records one per class (stated class probability vs the class indicator), the standard per-class pooling.
+
+```python
+rep = market.calibration_report("llm_a")
+print(rep.ece, rep.mce, rep.observations)
+for b in rep.bins:
+    print(b.lower, b.upper, b.count, b.mean_forecast, b.observed_frequency)
+```
+
+```rust
+let rep = market.calibration_report("llm_a")?;
+assert_eq!(rep.bins.len(), 10);
+println!("ece={} mce={} n={}", rep.ece, rep.mce, rep.observations);
+```
+
+The categorical residual correlation now uses the same centered Welford estimator as the binary market, applied componentwise to the per-class residual vectors with the running vector means carried per judge pair. A shared bias (both judges systematically overpredicting the same class) no longer reads as correlation, and at K = 2 the categorical correlation agrees with the binary market's on the mirrored stream to within rounding (asserted at 1e-12), because the K = 2 residual vector is `(-r, r)` for the binary residual `r` and the factor of two cancels in the correlation.
 
 ---
 
@@ -195,8 +214,10 @@ $$S^r = \ln\!\left(\frac{\bar{x}_{c_r}}{\bar{y}_{c_r}}\right) + \sum_{k=0}^{K-1}
 | `market.quote` / `submit_forecast` | `(market_id, predictions \| judge_id, prob) -> Consensus` | Synchronous batch or incremental streaming consensus (`p_market`, `effective_n`, `weights`, `entropy`, `lmsr_cost`). |
 | `market.settle` | `(market_id, outcome) -> SettlementReport` | Settles binary outcome `0`/`1`, updating bankrolls and shrunk residual correlations. |
 | `market.judge_stats` | `() -> dict[str, JudgeStats]` | Per-judge `bankroll`, `markets_settled`, `cumulative_score`, `mean_brier_loss`, `effective_weight`. |
+| `market.calibration_report` | `(judge_id) -> CalibrationReport` | Ten reliability bins (`count`, `mean_forecast`, `observed_frequency`) plus `observations`, `ece`, `mce` over the judge's settled forecasts. |
 | `CategoricalMarket` | `(judges, n_outcomes, initial_bankroll=100.0, ..., use_cholesky=False, max_settled_history=100000)` | Multi-class $K$-outcome simplex ($\Delta^{K-1}$) LMSR market (`pickle`-able). |
 | `cm.quote` / `submit_forecast` / `settle` | `(...) -> CategoricalConsensus \| CategoricalSettlement` | Simplex consensus (`probs` on $\Delta^{K-1}$, `effective_n`) and multi-class Brier/Log Kelly settlement. |
+| `cm.calibration_report` | `(judge_id) -> CalibrationReport` | Per-class pooled reliability bins and ECE/MCE over the judge's settled forecasts. |
 | `score_bts` / `score_rbts` | `(reports, peer_predictions) -> BtsResult` | Prelec (2004) BTS ($N \ge 2$) and Witkowski & Parkes (2012) small-council Robust BTS ($N \ge 3$). |
 
 ---
@@ -215,10 +236,16 @@ Equal-weight average               0.2159          0.6153         63.00%
 Majority vote                      0.3700          0.5988         63.00%
 --------------------------------------------------------------------------
 Final bankrolls: det_signal=575.4, fast_cal=20.8, llm_a=5.0, llm_b=5.0, llm_c=5.0
+Calibration (10-bin reliability over settled forecasts):
+  llm_a        ECE 0.3180  MCE 0.9128  (600 obs)
+  llm_b        ECE 0.3187  MCE 0.9119  (600 obs)
+  llm_c        ECE 0.3462  MCE 0.9143  (600 obs)
+  fast_cal     ECE 0.0302  MCE 0.1199  (600 obs)
+  det_signal   ECE 0.0618  MCE 0.0700  (600 obs)
 ```
 
 <!-- bench-provenance:start -->
-> **Library time:** median **6.65 ms** (IQR 5.10–14.25 ms) over 5 runs · wall time 25.34 ms · Apple M3 Max · rustc 1.99.1 (58cf8f9c3 2026-10-13) (Homebrew) · Python 3.12.7 · outcome lines verified identical across all runs · [raw results](./benchmarks/results/latest.json)
+> **Library time:** median **11.20 ms** (IQR 6.34–48.20 ms) over 5 runs · wall time 83.40 ms · AMD EPYC 9D25 (Muse VM, shared) · rustc 1.91.1 · Python 3.12.3 · outcome lines verified identical across all runs · [raw results](./benchmarks/results/latest.json)
 <!-- bench-provenance:end -->
 
 ---

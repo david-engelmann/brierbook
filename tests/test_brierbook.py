@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import math
 import pickle
+import random
+
 import pytest
 
 import brierbook
@@ -268,6 +270,8 @@ def test_categorical_market_simplex_decloning_and_pickle() -> None:
 def test_public_exports() -> None:
     assert set(brierbook.__all__) == {
         "BtsResult",
+        "CalibrationBinReport",
+        "CalibrationReport",
         "CategoricalConsensus",
         "CategoricalMarket",
         "CategoricalSettlement",
@@ -312,3 +316,74 @@ def test_bankroll_floor_python() -> None:
         assert math.isclose(
             rep.market_brier_loss, (rep.p_market - float(t % 2)) ** 2, abs_tol=1e-9
         )
+
+
+def test_calibration_report_python() -> None:
+    m = brierbook.Market(["a", "b"], 100.0, 50.0, 0.25, 1.0, 5.0, 1.0, "brier")
+    forecasts = [0.15, 0.15, 0.85, 0.85, 0.5]
+    outcomes = [0, 1, 1, 1, 0]
+    for t, (p, y) in enumerate(zip(forecasts, outcomes)):
+        mid = f"m{t}"
+        m.quote(mid, {"a": p, "b": 0.5})
+        m.settle(mid, y)
+    rep = m.calibration_report("a")
+    assert rep.observations == 5.0
+    assert len(rep.bins) == 10
+    assert rep.bins[1].count == 2.0
+    mf1 = rep.bins[1].mean_forecast
+    of1 = rep.bins[1].observed_frequency
+    assert mf1 is not None and of1 is not None
+    assert math.isclose(mf1, 0.15, abs_tol=1e-12)
+    assert math.isclose(of1, 0.5, abs_tol=1e-12)
+    assert rep.bins[0].mean_forecast is None
+    assert math.isclose(rep.ece, 0.30, abs_tol=1e-12)
+    assert math.isclose(rep.mce, 0.5, abs_tol=1e-12)
+    with pytest.raises(ValueError):
+        m.calibration_report("ghost")
+
+
+def test_categorical_calibration_and_k2_correlation_python() -> None:
+    judges = ["a", "b", "c"]
+    bin_m = brierbook.Market(judges, 100.0, 50.0, 0.25, 1.0, 2.0, 1.0, "brier")
+    cat_m = brierbook.CategoricalMarket(
+        judges, 2, 100.0, 50.0, 0.25, 1.0, 2.0, 1.0, "brier"
+    )
+    rng = random.Random(20261130)
+    for t in range(40):
+        mid = f"m{t}"
+        ps = {j: 0.05 + 0.9 * rng.random() for j in judges}
+        y = int(rng.random() < 0.5)
+        bin_m.quote(mid, ps)
+        bin_m.settle(mid, y)
+        cat_m.quote(mid, {j: [1.0 - p, p] for j, p in ps.items()})
+        cat_m.settle(mid, y)
+        rb = bin_m.residual_correlation("a", "b")
+        rc = cat_m.residual_correlation("a", "b")
+        assert math.isclose(rb, rc, abs_tol=1e-12), (t, rb, rc)
+    rep = cat_m.calibration_report("a")
+    assert rep.observations == 80.0
+    assert math.isclose(
+        sum(b.count for b in rep.bins), 80.0, abs_tol=1e-9
+    )
+
+
+def test_calibration_survives_pickle_python() -> None:
+    cm = brierbook.CategoricalMarket(
+        ["cal", "clone_1"], 3, 100.0, 50.0, 0.25, 1.0, 10.0, 1.0, "brier"
+    )
+    preds = {"cal": [0.8, 0.1, 0.1], "clone_1": [0.1, 0.8, 0.1]}
+    cm.quote("triage_42", preds)
+    cm.settle("triage_42", 0)
+    restored = pickle.loads(pickle.dumps(cm))
+    rep_r = restored.calibration_report("cal")
+    rep_o = cm.calibration_report("cal")
+    assert rep_r.observations == rep_o.observations
+    assert rep_r.ece == rep_o.ece
+    assert [(b.count, b.mean_forecast, b.observed_frequency) for b in rep_r.bins] == [
+        (b.count, b.mean_forecast, b.observed_frequency) for b in rep_o.bins
+    ]
+    assert math.isclose(
+        restored.residual_correlation("cal", "clone_1"),
+        cm.residual_correlation("cal", "clone_1"),
+        abs_tol=1e-12,
+    )

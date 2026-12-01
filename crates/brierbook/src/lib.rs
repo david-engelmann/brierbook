@@ -256,6 +256,50 @@ pub struct JudgeStats {
     pub effective_weight: f64,
 }
 
+/// Number of equal-width reliability bins in a [`CalibrationReport`].
+pub const CALIBRATION_BINS: usize = 10;
+
+/// One reliability bin of a [`CalibrationReport`]: the forecasts
+/// that fell in `[lower, upper)` (the last bin also holds 1.0), how
+/// many there were, their mean stated probability, and how often
+/// the outcome actually occurred. The means are `None` for an
+/// empty bin.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalibrationBinReport {
+    pub lower: f64,
+    pub upper: f64,
+    pub count: f64,
+    pub mean_forecast: Option<f64>,
+    pub observed_frequency: Option<f64>,
+}
+
+/// Per-judge calibration report: reliability bins over every
+/// settled forecast the judge has made, plus the expected and
+/// maximum calibration errors. For the binary [`Market`] each
+/// settled market contributes one observation (stated probability
+/// vs realized outcome); for [`CategoricalMarket`] each settled
+/// market contributes one observation per class (stated class
+/// probability vs the class indicator), the standard per-class
+/// pooling. `ece` is the count-weighted mean absolute gap between
+/// mean forecast and observed frequency across nonempty bins;
+/// `mce` is the largest single-bin gap. A judge with no settled
+/// forecasts reports zero observations and zero errors.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalibrationReport {
+    pub judge_id: String,
+    pub bins: Vec<CalibrationBinReport>,
+    pub observations: f64,
+    pub ece: f64,
+    pub mce: f64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+struct CalBin {
+    count: f64,
+    forecast_sum: f64,
+    outcome_sum: f64,
+}
+
 /// Output of Prelec (2004) [`score_bts`] and Witkowski–Parkes (2012) [`score_rbts`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BtsResult {
@@ -292,6 +336,51 @@ impl PairMoments {
         self.eff_n = next_n;
     }
 
+    /// Centered Welford update for vector residuals (the
+    /// categorical market's per-class residual vectors), with the
+    /// running means carried externally in `mean_i` / `mean_j`
+    /// because they are vectors. This is exactly the scalar
+    /// [`PairMoments::update`] recursion applied componentwise and
+    /// accumulated as dot products, so at K = 2 (where a categorical
+    /// residual vector is `(-r, r)` for the binary residual `r`)
+    /// the moments are exactly twice the binary ones and
+    /// [`PairMoments::shrunk_corr`] agrees with the binary market's
+    /// to within rounding (the quote path's simplex normalization
+    /// perturbs inputs by about an ulp; the agreement is asserted
+    /// at 1e-12 in the oracle suite).
+    fn update_vectors(
+        &mut self,
+        ri: &[f64],
+        rj: &[f64],
+        mean_i: &mut [f64],
+        mean_j: &mut [f64],
+        forgetting_factor: f64,
+    ) {
+        debug_assert_eq!(ri.len(), rj.len());
+        debug_assert_eq!(ri.len(), mean_i.len());
+        debug_assert_eq!(ri.len(), mean_j.len());
+        let next_n = forgetting_factor * self.eff_n + 1.0;
+        let alpha = 1.0 / next_n;
+        let mut dot_m2_i = 0.0;
+        let mut dot_m2_j = 0.0;
+        let mut dot_cov = 0.0;
+        for c in 0..ri.len() {
+            let dx = ri[c] - mean_i[c];
+            let dy = rj[c] - mean_j[c];
+            mean_i[c] += alpha * dx;
+            mean_j[c] += alpha * dy;
+            let dx2 = ri[c] - mean_i[c];
+            let dy2 = rj[c] - mean_j[c];
+            dot_m2_i += dx * dx2;
+            dot_m2_j += dy * dy2;
+            dot_cov += dx * dy2;
+        }
+        self.m2_i = forgetting_factor * self.m2_i + dot_m2_i;
+        self.m2_j = forgetting_factor * self.m2_j + dot_m2_j;
+        self.cov_ij = forgetting_factor * self.cov_ij + dot_cov;
+        self.eff_n = next_n;
+    }
+
     fn shrunk_corr(&self, shrinkage_k: f64) -> f64 {
         if self.eff_n < 1.5 || self.m2_i <= 1e-24 || self.m2_j <= 1e-24 {
             return 0.0;
@@ -323,6 +412,8 @@ pub struct Market {
     settled_counts: Vec<usize>,
     cum_scores: Vec<f64>,
     cum_brier_losses: Vec<f64>,
+    #[serde(default)]
+    calibration: Vec<[CalBin; CALIBRATION_BINS]>,
     pair_moments: Vec<PairMoments>,
     liquidity_b: f64,
     kelly_fraction: f64,
@@ -435,6 +526,7 @@ impl Market {
             settled_counts: vec![0; m],
             cum_scores: vec![0.0; m],
             cum_brier_losses: vec![0.0; m],
+            calibration: vec![[CalBin::default(); CALIBRATION_BINS]; m],
             pair_moments: vec![PairMoments::default(); m * m],
             liquidity_b,
             kelly_fraction,
@@ -679,6 +771,7 @@ impl Market {
             self.settled_counts[idx] += 1;
             self.cum_scores[idx] += score;
             self.cum_brier_losses[idx] += brier_loss;
+            self.record_calibration(idx, raw_p, y);
             s_bar += (w / weight_sum) * score;
             raw_scores.push(score);
         }
@@ -763,6 +856,72 @@ impl Market {
             );
         }
         out
+    }
+
+    /// Record one settled (forecast, outcome) observation in judge
+    /// `idx`'s calibration bins. Lifetime counts, like
+    /// `cum_brier_losses`; the forgetting factor does not apply.
+    fn record_calibration(&mut self, idx: usize, forecast: f64, outcome: f64) {
+        if self.calibration.len() != self.judge_ids.len() {
+            // A legacy serde restore may carry no bins; rebuild them
+            // rather than index past the end.
+            self.calibration = vec![[CalBin::default(); CALIBRATION_BINS]; self.judge_ids.len()];
+        }
+        let p = forecast.clamp(0.0, 1.0);
+        let bin = ((p * CALIBRATION_BINS as f64) as usize).min(CALIBRATION_BINS - 1);
+        let b = &mut self.calibration[idx][bin];
+        b.count += 1.0;
+        b.forecast_sum += p;
+        b.outcome_sum += outcome;
+    }
+
+    /// Return the [`CalibrationReport`] for one registered judge.
+    pub fn calibration_report(&self, judge_id: &str) -> Result<CalibrationReport, BrierbookError> {
+        let Some(&idx) = self.judge_index.get(judge_id) else {
+            return Err(BrierbookError::UnknownJudge(judge_id.to_owned()));
+        };
+        let empty = [CalBin::default(); CALIBRATION_BINS];
+        let judge_bins = self.calibration.get(idx).unwrap_or(&empty);
+        let mut bins = Vec::with_capacity(CALIBRATION_BINS);
+        let mut total = 0.0;
+        for (b, bin) in judge_bins.iter().enumerate() {
+            total += bin.count;
+            let (mean_forecast, observed_frequency) = if bin.count > 0.0 {
+                (
+                    Some(bin.forecast_sum / bin.count),
+                    Some(bin.outcome_sum / bin.count),
+                )
+            } else {
+                (None, None)
+            };
+            bins.push(CalibrationBinReport {
+                lower: b as f64 / CALIBRATION_BINS as f64,
+                upper: (b + 1) as f64 / CALIBRATION_BINS as f64,
+                count: bin.count,
+                mean_forecast,
+                observed_frequency,
+            });
+        }
+        let mut ece = 0.0;
+        let mut mce = 0.0;
+        if total > 0.0 {
+            for bin in &bins {
+                if let (Some(mf), Some(of)) = (bin.mean_forecast, bin.observed_frequency) {
+                    let gap = (of - mf).abs();
+                    ece += (bin.count / total) * gap;
+                    if gap > mce {
+                        mce = gap;
+                    }
+                }
+            }
+        }
+        Ok(CalibrationReport {
+            judge_id: judge_id.to_owned(),
+            bins,
+            observations: total,
+            ece,
+            mce,
+        })
     }
 
     /// Inspect shrunk residual correlation `rho_hat_{i,j}` between two registered judges.
@@ -854,6 +1013,16 @@ impl Market {
                 put_f64(&mut buf, rp);
                 put_f64(&mut buf, cp);
                 put_f64(&mut buf, w);
+            }
+        }
+        // Trailing calibration section (0.4.0): per judge, per bin,
+        // (count, forecast_sum, outcome_sum). Legacy snapshots end
+        // after the open markets and restore with empty bins.
+        for judge_bins in &self.calibration {
+            for bin in judge_bins {
+                put_f64(&mut buf, bin.count);
+                put_f64(&mut buf, bin.forecast_sum);
+                put_f64(&mut buf, bin.outcome_sum);
             }
         }
         buf
@@ -1006,6 +1175,9 @@ impl Market {
             let mut raw_forecasts = BTreeMap::new();
             for _ in 0..nf {
                 let j_idx = rd_usize(bytes, &mut pos)?;
+                if j_idx >= m {
+                    return Err(BrierbookError::InvalidSnapshot("judge index out of range"));
+                }
                 let rp = rd_f64(bytes, &mut pos)?;
                 raw_forecasts.insert(j_idx, rp);
             }
@@ -1017,8 +1189,12 @@ impl Market {
             }
             let mut active_entries = Vec::with_capacity(na);
             for _ in 0..na {
+                let j_idx = rd_usize(bytes, &mut pos)?;
+                if j_idx >= m {
+                    return Err(BrierbookError::InvalidSnapshot("judge index out of range"));
+                }
                 active_entries.push((
-                    rd_usize(bytes, &mut pos)?,
+                    j_idx,
                     rd_f64(bytes, &mut pos)?,
                     rd_f64(bytes, &mut pos)?,
                     rd_f64(bytes, &mut pos)?,
@@ -1033,6 +1209,39 @@ impl Market {
                 },
             );
         }
+        // Trailing calibration section (0.4.0), present only in
+        // snapshots written by this version or later. The byte
+        // budget is checked before the bins are allocated.
+        let mut calibration = vec![[CalBin::default(); CALIBRATION_BINS]; m];
+        if pos < bytes.len() {
+            if (m as u128 * CALIBRATION_BINS as u128) * 24 > (bytes.len() - pos) as u128 {
+                return Err(BrierbookError::InvalidSnapshot(
+                    "calibration section exceeds remaining bytes",
+                ));
+            }
+            for judge_bins in calibration.iter_mut() {
+                for bin in judge_bins.iter_mut() {
+                    bin.count = rd_f64(bytes, &mut pos)?;
+                    bin.forecast_sum = rd_f64(bytes, &mut pos)?;
+                    bin.outcome_sum = rd_f64(bytes, &mut pos)?;
+                    // Every honestly recorded bin satisfies these:
+                    // forecasts and outcomes lie in [0, 1], so each
+                    // sum is bounded by the count, and a count past
+                    // 2^53 cannot be an exact observation count.
+                    if bin.count < 0.0
+                        || bin.count > 9_007_199_254_740_992.0
+                        || bin.forecast_sum < 0.0
+                        || bin.forecast_sum > bin.count
+                        || bin.outcome_sum < 0.0
+                        || bin.outcome_sum > bin.count
+                    {
+                        return Err(BrierbookError::InvalidSnapshot(
+                            "calibration bin out of range",
+                        ));
+                    }
+                }
+            }
+        }
         if pos != bytes.len() {
             return Err(BrierbookError::InvalidSnapshot("trailing bytes"));
         }
@@ -1044,6 +1253,7 @@ impl Market {
             settled_counts,
             cum_scores,
             cum_brier_losses,
+            calibration,
             pair_moments,
             liquidity_b,
             kelly_fraction,
@@ -1349,6 +1559,14 @@ pub struct CategoricalMarket {
     n_outcomes: usize,
     core: Market,
     open_cat: HashMap<String, OpenCatMarket>,
+    /// Running residual-vector means per judge pair (indexed
+    /// `lo * m + hi` like the core pair moments), the centering
+    /// state for the categorical centered Welford update. The
+    /// scalar moments themselves live in the core's pair moments,
+    /// so weighting and `residual_correlation` see exactly the
+    /// binary market's statistics.
+    #[serde(default)]
+    pair_residual_means: Vec<(Vec<f64>, Vec<f64>)>,
 }
 
 impl CategoricalMarket {
@@ -1402,6 +1620,7 @@ impl CategoricalMarket {
         if !(2..=10_000).contains(&n_outcomes) {
             return Err(BrierbookError::InvalidOutcomeCount(n_outcomes));
         }
+        let m = judges.len();
         let core = Market::with_options(
             judges,
             initial_bankroll,
@@ -1420,6 +1639,7 @@ impl CategoricalMarket {
             n_outcomes,
             core,
             open_cat: HashMap::new(),
+            pair_residual_means: vec![(vec![0.0; n_outcomes], vec![0.0; n_outcomes]); m * m],
         })
     }
 
@@ -1633,6 +1853,10 @@ impl CategoricalMarket {
             self.core.settled_counts[*idx] += 1;
             self.core.cum_scores[*idx] += score;
             self.core.cum_brier_losses[*idx] += brier_loss;
+            for (c, &p_c) in raw_p.iter().enumerate() {
+                let target = if c == outcome { 1.0 } else { 0.0 };
+                self.core.record_calibration(*idx, p_c, target);
+            }
             s_bar += (*w / weight_sum) * score;
             raw_scores.push(score);
         }
@@ -1648,6 +1872,20 @@ impl CategoricalMarket {
 
         let m = self.core.judge_ids.len();
         let ff = self.core.forgetting_factor;
+        if self.pair_residual_means.len() != m * m {
+            // A legacy binary or serde restore may carry no means;
+            // rebuild them rather than index past the end.
+            self.pair_residual_means = vec![(vec![0.0; k], vec![0.0; k]); m * m];
+        }
+        // A hand-crafted serde restore can also carry the right
+        // outer length with inner vectors that are not exactly
+        // n_outcomes long; update_vectors indexes them by class,
+        // so any such entry is rebuilt before use.
+        for entry in self.pair_residual_means.iter_mut() {
+            if entry.0.len() != k || entry.1.len() != k {
+                *entry = (vec![0.0; k], vec![0.0; k]);
+            }
+        }
         for a in 0..open.active_entries.len() {
             let (i, ref rpi, _, _) = open.active_entries[a];
             for b in (a + 1)..open.active_entries.len() {
@@ -1657,22 +1895,16 @@ impl CategoricalMarket {
                 } else {
                     (j, i, rpj, rpi)
                 };
-                let mut norm_lo = 0.0_f64;
-                let mut norm_hi = 0.0_f64;
-                let mut dot = 0.0_f64;
+                let mut r_lo = Vec::with_capacity(k);
+                let mut r_hi = Vec::with_capacity(k);
                 for c in 0..k {
                     let t = if c == outcome { 1.0 } else { 0.0 };
-                    let rl = p_lo[c] - t;
-                    let rh = p_hi[c] - t;
-                    norm_lo += rl * rl;
-                    norm_hi += rh * rh;
-                    dot += rl * rh;
+                    r_lo.push(p_lo[c] - t);
+                    r_hi.push(p_hi[c] - t);
                 }
-                let pm = &mut self.core.pair_moments[lo * m + hi];
-                pm.eff_n = ff * pm.eff_n + 1.0;
-                pm.m2_i = ff * pm.m2_i + norm_lo;
-                pm.m2_j = ff * pm.m2_j + norm_hi;
-                pm.cov_ij = ff * pm.cov_ij + dot;
+                let (mean_lo, mean_hi) = &mut self.pair_residual_means[lo * m + hi];
+                self.core.pair_moments[lo * m + hi]
+                    .update_vectors(&r_lo, &r_hi, mean_lo, mean_hi, ff);
             }
         }
 
@@ -1712,6 +1944,12 @@ impl CategoricalMarket {
     #[must_use]
     pub fn judge_stats(&self) -> BTreeMap<String, JudgeStats> {
         self.core.judge_stats()
+    }
+
+    /// Return the [`CalibrationReport`] for one registered judge,
+    /// computed over per-class (probability, indicator) pairs.
+    pub fn calibration_report(&self, judge_id: &str) -> Result<CalibrationReport, BrierbookError> {
+        self.core.calibration_report(judge_id)
     }
 
     pub fn residual_correlation(
@@ -1758,6 +1996,18 @@ impl CategoricalMarket {
                     buf.extend_from_slice(&p.to_le_bytes());
                 }
                 buf.extend_from_slice(&w.to_le_bytes());
+            }
+        }
+        // Trailing pair-means section (0.4.0): per pair slot, the
+        // lo and hi residual-vector means (n_outcomes f64 each).
+        // Legacy snapshots end after the open markets and restore
+        // with zeroed means.
+        for (mean_lo, mean_hi) in &self.pair_residual_means {
+            for &v in mean_lo {
+                buf.extend_from_slice(&v.to_le_bytes());
+            }
+            for &v in mean_hi {
+                buf.extend_from_slice(&v.to_le_bytes());
             }
         }
         buf
@@ -1831,6 +2081,9 @@ impl CategoricalMarket {
             for _ in 0..nf {
                 let j_idx = usize::try_from(rd_u64(bytes, &mut pos)?)
                     .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+                if j_idx >= core.judge_ids.len() {
+                    return Err(BrierbookError::InvalidSnapshot("judge index out of range"));
+                }
                 let mut vp = Vec::with_capacity(n_outcomes);
                 for _ in 0..n_outcomes {
                     vp.push(rd_f64(bytes, &mut pos)?);
@@ -1848,6 +2101,9 @@ impl CategoricalMarket {
             for _ in 0..na {
                 let j_idx = usize::try_from(rd_u64(bytes, &mut pos)?)
                     .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
+                if j_idx >= core.judge_ids.len() {
+                    return Err(BrierbookError::InvalidSnapshot("judge index out of range"));
+                }
                 let mut raw_p = Vec::with_capacity(n_outcomes);
                 for _ in 0..n_outcomes {
                     raw_p.push(rd_f64(bytes, &mut pos)?);
@@ -1868,6 +2124,42 @@ impl CategoricalMarket {
                 },
             );
         }
+        // Trailing pair-means section (0.4.0), present only in
+        // snapshots written by this version or later. The byte
+        // budget is checked before anything is allocated: the
+        // section's size scales with n_outcomes, which the wire
+        // only range-checks, so allocating first would let a
+        // crafted count amplify a small snapshot into a huge
+        // allocation. Legacy snapshots leave the field empty; the
+        // settle path rebuilds it on first use.
+        let m = core.judge_ids.len();
+        let mut pair_residual_means: Vec<(Vec<f64>, Vec<f64>)> = Vec::new();
+        if pos < bytes.len() {
+            if (m as u128 * m as u128 * n_outcomes as u128) * 16 > (bytes.len() - pos) as u128 {
+                return Err(BrierbookError::InvalidSnapshot(
+                    "pair-means section exceeds remaining bytes",
+                ));
+            }
+            pair_residual_means = vec![(vec![0.0; n_outcomes], vec![0.0; n_outcomes]); m * m];
+            for (mean_lo, mean_hi) in pair_residual_means.iter_mut() {
+                for v in mean_lo.iter_mut() {
+                    *v = rd_f64(bytes, &mut pos)?;
+                    if !(-1.0..=1.0).contains(v) {
+                        return Err(BrierbookError::InvalidSnapshot(
+                            "residual mean out of range",
+                        ));
+                    }
+                }
+                for v in mean_hi.iter_mut() {
+                    *v = rd_f64(bytes, &mut pos)?;
+                    if !(-1.0..=1.0).contains(v) {
+                        return Err(BrierbookError::InvalidSnapshot(
+                            "residual mean out of range",
+                        ));
+                    }
+                }
+            }
+        }
         if pos != bytes.len() {
             return Err(BrierbookError::InvalidSnapshot("trailing bytes"));
         }
@@ -1875,6 +2167,7 @@ impl CategoricalMarket {
             n_outcomes,
             core,
             open_cat,
+            pair_residual_means,
         })
     }
 }

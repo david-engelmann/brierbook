@@ -35,6 +35,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fuzzes of both market types that must never panic. Test counts:
   **13 Rust** (3 unit + 10 integration), **12 Python**.
 
+## [0.4.0] - 2026-12-01
+
+### Added
+- `calibration_report(judge_id)` on `Market` and
+  `CategoricalMarket`, returning a `CalibrationReport`: ten
+  equal-width reliability bins (count, mean stated probability,
+  observed frequency per bin), the total observation count, and
+  the expected and maximum calibration errors (ECE / MCE). The
+  binary market records one observation per settled forecast; the
+  categorical market records one per class (stated class
+  probability vs the class indicator), the standard per-class
+  pooling. Bins are lifetime counts, like `cum_brier_losses`, and
+  persist through snapshots (binary snapshots gain a trailing
+  calibration section; legacy snapshots restore with empty bins).
+- Oracles: `crates/brierbook/tests/phase2_calibration.rs`
+  (8 tests): hand-computed binary and categorical calibration
+  reports; the K = 2 categorical/binary correlation equality
+  asserted after every settle at two forgetting factors;
+  streaming centered moments against a two-pass batch
+  recomputation; a shared-bias anti-phase stream where the
+  uncentered cosine exceeds 0.5 while the centered correlation
+  is below -0.9; snapshot round-trips and legacy truncations for
+  both new sections; a 10,000-mutation fuzz that also exercises
+  restored categorical markets, including settling a restored
+  open market; and serde-restore invariant enforcement for the
+  pair means. Test counts: **21 Rust** (3 unit + 18 integration,
+  plus 1 doc test), **15 Python**.
+- Benchmark: `bench_council_vs_majority.py` gains a calibration
+  leg reporting each judge's ECE/MCE over the 600 trials (the
+  blind-spot LLM judges land at ECE 0.318-0.346, the calibrated
+  judge at 0.0302). The headline result reproduces exactly
+  (brierbook 0.1422 Brier / 82.17% accuracy vs 63.00% majority).
+
+### Changed
+- **Categorical residual correlation is now the centered Welford
+  estimator**, the same recursion the binary `Market` runs,
+  applied componentwise to the per-class residual vectors with
+  per-pair running vector means. The previous update accumulated
+  uncentered residual inner products, so two judges sharing a
+  systematic bias read as strongly correlated even when their
+  deviations were independent or opposed; centering removes the
+  shared mean before the correlation is formed. At K = 2 the
+  categorical moments are exactly twice the binary ones (the
+  residual vector is `(-r, r)`), so the shrunk correlation agrees
+  with the binary market's to within rounding on the mirrored
+  stream (asserted at 1e-12; the quote path's simplex
+  normalization perturbs inputs by about an ulp).
+  Categorical consensus weights and `effective_n` therefore change
+  on streams where the old cosine-style estimate differed from
+  the centered correlation. Snapshots gain a trailing pair-means
+  section; legacy snapshots restore with empty means (the banked
+  scalar moments are kept, and centering restarts from zero).
+
+### Fixed
+- Restore hardening for the new snapshot sections and one
+  pre-existing hole the slice's red team surfaced. The pair-means
+  section's byte budget is checked before any allocation (its
+  size scales with the wire's `n_outcomes`, so allocating first
+  would let a crafted snapshot amplify into a huge allocation);
+  calibration bins restore only when each bin's forecast and
+  outcome sums lie in `[0, count]` and the count does not exceed
+  2^53, which honestly recorded bins always satisfy; a serde
+  restore whose pair-mean vectors are not exactly `n_outcomes`
+  long has those entries rebuilt at the first settle instead of
+  panicking by index. Pre-existing: open-market judge indices in
+  both markets' snapshots are now range-checked at restore (a
+  mutated index previously parsed cleanly and panicked at the
+  first settle of that market).
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

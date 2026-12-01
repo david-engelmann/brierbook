@@ -2,6 +2,8 @@
 
 from ._brierbook import (
     BtsResult,
+    CalibrationBinReport,
+    CalibrationReport,
     CategoricalConsensus,
     CategoricalMarket,
     CategoricalSettlement,
@@ -15,6 +17,8 @@ from ._brierbook import (
 
 __all__ = [
     "BtsResult",
+    "CalibrationBinReport",
+    "CalibrationReport",
     "CategoricalConsensus",
     "CategoricalMarket",
     "CategoricalSettlement",

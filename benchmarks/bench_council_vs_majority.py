@@ -140,6 +140,7 @@ def main() -> None:
     t_lib = time.perf_counter()
     stats = market.judge_stats()
     corr_ab = market.residual_correlation("llm_a", "llm_b")
+    cal_reports = {j: market.calibration_report(j) for j in judges}
     lib_s += time.perf_counter() - t_lib
 
     elapsed_ms = lib_s * 1000.0
@@ -172,6 +173,13 @@ def main() -> None:
     print("-" * 74)
     bankroll_str = ", ".join(f"{k}={v.bankroll:.1f}" for k, v in stats.items())
     print(f"Final bankrolls: {bankroll_str}")
+    print("Calibration (10-bin reliability over settled forecasts):")
+    for j in judges:
+        rep = cal_reports[j]
+        print(
+            f"  {j:<12} ECE {rep.ece:.4f}  MCE {rep.mce:.4f}  "
+            f"({int(rep.observations)} obs)"
+        )
 
 
 if __name__ == "__main__":

@@ -3,7 +3,8 @@ use std::str::FromStr;
 
 use brierbook::{
     score_bts as core_score_bts, score_rbts as core_score_rbts, BrierbookError,
-    BtsResult as CoreBtsResult, CategoricalConsensus as CoreCatConsensus,
+    BtsResult as CoreBtsResult, CalibrationBinReport as CoreCalBinReport,
+    CalibrationReport as CoreCalReport, CategoricalConsensus as CoreCatConsensus,
     CategoricalMarket as CoreCatMarket, CategoricalSettlement as CoreCatSettlement,
     Consensus as CoreConsensus, JudgeStats as CoreJudgeStats, Market as CoreMarket, ScoringRule,
     SettlementReport as CoreSettlementReport,
@@ -206,6 +207,97 @@ impl PyBtsResult {
     }
 }
 
+#[pyclass(name = "CalibrationBinReport", module = "brierbook", frozen)]
+#[derive(Debug, Clone)]
+pub struct PyCalibrationBinReport {
+    inner: CoreCalBinReport,
+}
+
+#[pymethods]
+impl PyCalibrationBinReport {
+    #[getter]
+    fn lower(&self) -> f64 {
+        self.inner.lower
+    }
+
+    #[getter]
+    fn upper(&self) -> f64 {
+        self.inner.upper
+    }
+
+    #[getter]
+    fn count(&self) -> f64 {
+        self.inner.count
+    }
+
+    #[getter]
+    fn mean_forecast(&self) -> Option<f64> {
+        self.inner.mean_forecast
+    }
+
+    #[getter]
+    fn observed_frequency(&self) -> Option<f64> {
+        self.inner.observed_frequency
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "CalibrationBinReport(lower={:.2}, upper={:.2}, count={}, mean_forecast={:?}, observed_frequency={:?})",
+            self.inner.lower,
+            self.inner.upper,
+            self.inner.count,
+            self.inner.mean_forecast,
+            self.inner.observed_frequency
+        )
+    }
+}
+
+#[pyclass(name = "CalibrationReport", module = "brierbook", frozen)]
+#[derive(Debug, Clone)]
+pub struct PyCalibrationReport {
+    inner: CoreCalReport,
+}
+
+#[pymethods]
+impl PyCalibrationReport {
+    #[getter]
+    fn judge_id(&self) -> &str {
+        &self.inner.judge_id
+    }
+
+    #[getter]
+    fn bins(&self) -> Vec<PyCalibrationBinReport> {
+        self.inner
+            .bins
+            .iter()
+            .cloned()
+            .map(|inner| PyCalibrationBinReport { inner })
+            .collect()
+    }
+
+    #[getter]
+    fn observations(&self) -> f64 {
+        self.inner.observations
+    }
+
+    #[getter]
+    fn ece(&self) -> f64 {
+        self.inner.ece
+    }
+
+    #[getter]
+    fn mce(&self) -> f64 {
+        self.inner.mce
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "CalibrationReport(judge_id={:?}, observations={}, ece={:.6}, mce={:.6})",
+            self.inner.judge_id, self.inner.observations, self.inner.ece, self.inner.mce
+        )
+    }
+}
+
 #[pyclass(name = "Market", module = "brierbook")]
 pub struct PyMarket {
     inner: CoreMarket,
@@ -303,6 +395,11 @@ impl PyMarket {
         self.inner
             .residual_correlation(judge_a, judge_b)
             .map_err(to_py_err)
+    }
+
+    fn calibration_report(&self, judge_id: &str) -> PyResult<PyCalibrationReport> {
+        let inner = self.inner.calibration_report(judge_id).map_err(to_py_err)?;
+        Ok(PyCalibrationReport { inner })
     }
 
     fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
@@ -518,6 +615,11 @@ impl PyCategoricalMarket {
             .map_err(to_py_err)
     }
 
+    fn calibration_report(&self, judge_id: &str) -> PyResult<PyCalibrationReport> {
+        let inner = self.inner.calibration_report(judge_id).map_err(to_py_err)?;
+        Ok(PyCalibrationReport { inner })
+    }
+
     fn to_bytes<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
         PyBytes::new(py, &self.inner.to_bytes())
     }
@@ -582,6 +684,8 @@ fn _brierbook(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyCategoricalSettlement>()?;
     m.add_class::<PyCategoricalMarket>()?;
     m.add_class::<PyJudgeStats>()?;
+    m.add_class::<PyCalibrationBinReport>()?;
+    m.add_class::<PyCalibrationReport>()?;
     m.add_class::<PyBtsResult>()?;
     m.add_class::<PyMarket>()?;
     m.add_function(wrap_pyfunction!(score_bts, m)?)?;

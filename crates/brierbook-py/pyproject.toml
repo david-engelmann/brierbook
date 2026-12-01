@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "brierbook"
-version = "0.3.0"
+version = "0.4.0"
 description = "Correlation-discounted LMSR prediction market and Bayesian Truth Serum aggregator"
 readme = "../../README.md"
 requires-python = ">=3.9"
