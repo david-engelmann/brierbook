@@ -6,9 +6,7 @@
 
 **Sybil-resistant multi-judge forecasting markets, correlation discounting, and Bayesian Truth Serum for LLM councils.**
 
-[![Crates.io](https://img.shields.io/crates/v/brierbook.svg?style=flat-square&logo=rust)](https://crates.io/crates/brierbook)
-[![PyPI](https://img.shields.io/pypi/v/brierbook.svg?style=flat-square&logo=python&logoColor=white)](https://pypi.org/project/brierbook/)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20(abi3)-3776AB?style=flat-square&logo=python&logoColor=white)](https://pypi.org/project/brierbook/)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20(abi3)-3776AB?style=flat-square&logo=python&logoColor=white)](./crates/brierbook-py/pyproject.toml)
 [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-10B981?style=flat-square&logo=rust)](./crates/brierbook/src/lib.rs)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8B5CF6?style=flat-square)](./LICENSE)
 
@@ -18,11 +16,68 @@
 
 ---
 
+`brierbook` aggregates probability forecasts from multiple judges on binary or multi-class questions, tracks empirical-Bayes shrunk residual correlations across settled markets to discount correlated clones, compounds calibrated judges' bankrolls via strictly proper Brier or Log settlement, and computes Prelec's Bayesian Truth Serum (`score_bts` / `score_rbts`) when ground-truth outcomes are unavailable.
+
+## Run It
+
+From a fresh clone, with a stable Rust toolchain:
+
+```sh
+git clone https://github.com/david-engelmann/brierbook
+cd brierbook
+cargo run -q -p brierbook --example quickstart
+```
+
+Output:
+
+```text
+Consensus p_market=0.2363 effective_n=1.093 weights={"calibrated": 0.857153103827057, "clone_a": 0.07142344808647147, "clone_b": 0.07142344808647147}
+BTS winning_option=1 option_scores=[-0.29351198213819807, 1.092783315958503]
+```
+
+The example is [`crates/brierbook/examples/quickstart.rs`](./crates/brierbook/examples/quickstart.rs) (with matching Python example [`examples/quickstart.py`](./examples/quickstart.py)). Two identical clones repeatedly share blind spots over 24 settled markets while one calibrated judge tracks the truth; on the 25th probe (`clone_a = 0.90`, `clone_b = 0.90`, `calibrated = 0.15`), `brierbook` collapses the clones' combined weight to `0.1428` (`effective_n = 1.093`) and quotes `p_market = 0.2363` instead of an equal-weighted majority's `0.6500`. It then runs `score_bts` on a 5-judge label-free poll where a 1-against-4 minority expert predicts higher peer support for option `1` than the majority expects, surfacing option `1` as `"surprisingly common"`.
+
+## Scope
+
+| In scope | Entry point |
+| :--- | :--- |
+| Persistent binary forecasting market with empirical-Bayes shrunk residual correlation discounting (row-sum or Cholesky precision pooling), log-odds extremization, and EWMA forgetting | `Market::new`, `Market::with_options`, `Market::quote`, `Market::submit_forecast` |
+| Strictly proper binary Brier and logarithmic Kelly bankroll updates with floor protection | `Market::settle`, `ScoringRule`, `lmsr_cost` |
+| Multi-class $K$-outcome simplex ($\Delta^{K-1}$) market with centered componentwise Welford residual correlation | `CategoricalMarket::new`, `CategoricalMarket::with_options`, `CategoricalMarket::quote`, `CategoricalMarket::submit_forecast`, `CategoricalMarket::settle` |
+| Per-judge wealth, mean Brier loss, pairwise shrunk residual correlations, and 10-bin ECE/MCE reliability reports | `Market::judge_stats`, `Market::residual_correlation`, `Market::calibration_report`, `CategoricalMarket::calibration_report` |
+| Label-free peer-prediction truth serums for large and small ($N \ge 3$) judge councils | `score_bts`, `score_rbts` |
+| Deterministic binary snapshots (`BBM2`, `BBC1` / `BBC2`) and Python `pickle` support | `Market::to_bytes`, `Market::from_bytes`, `CategoricalMarket::to_bytes`, `CategoricalMarket::from_bytes` |
+| Python `abi3` bindings with full `.pyi` type stubs | `crates/brierbook-py` |
+
+| Out of scope | Notes |
+| :--- | :--- |
+| Calling LLM judges, prompt formatting, or rubric generation | Judge probability forecasts and settled ground-truth labels are caller-supplied inputs |
+| Real-money order matching, continuous limit order books, or custody | Bankrolls are internal epistemic reputation weights updated on settlement |
+| Inspecting or escalating actions once a posterior is produced | Pair `Consensus.p_market` with [`chow`](https://github.com/david-engelmann/chow) to route noisy verification tiers |
+
+## Related Repos
+
+- [`chow`](https://github.com/david-engelmann/chow) routes `brierbook`'s calibrated posteriors across costly verification tiers and randomized spot audits (`+465.8` top pairwise synergy in [`walras`](https://github.com/david-engelmann/walras)).
+- [`wald`](https://github.com/david-engelmann/wald) runs anytime-valid sequential e-processes and drift detectors over judge accuracy streams.
+- [`kamenica`](https://github.com/david-engelmann/kamenica) audits selective disclosure and sycophancy in upstream agent reports.
+- [`harsanyi`](https://github.com/david-engelmann/harsanyi) attributes marginal pipeline welfare across subagents and judges.
+- [`scalepan`](https://github.com/david-engelmann/scalepan) benchmarks `brierbook` head-to-head against majority vote, equal weighting, Dawid–Skene EM, and extremized pools (`Q1`, `Q5`).
+
+## Docs
+
+- [docs/README.md](./docs/README.md) is the docs index.
+- [docs/api.md](./docs/api.md) covers every public type, method, parameter default, result field, and error condition.
+- [CHANGELOG.md](./CHANGELOG.md) lists changes by release (`0.1.0` through `0.4.0`).
+- [CONTRIBUTING.md](./CONTRIBUTING.md) lists the local Rust and Python checks.
+- [SECURITY.md](./SECURITY.md) covers reporting a vulnerability.
+
+---
+
 ## Why `brierbook` Exists
 
 Condorcet's Jury Theorem assumes voters make **independent** errors. Multi-agent LLM judge councils violate that assumption constantly: three prompt variants or fine-tunes from overlapping pretraining corpora share systematic blind spots ($\hat{\rho} \to 0.99$) and routinely outvote a single calibrated verifier 3-to-1 under `majority_vote` or equal averaging.
 
-Named after Glenn **Brier**'s (1950) strictly proper scoring rule and Robin Hanson's **LMSR** market orderbook, `brierbook` tracks online empirical-Bayes shrunk residual correlations across settled markets, collapses correlated clone weights ($N_{\text{eff}}$), compounds calibrated judges' bankrolls via strictly proper Brier/Log settlement, and provides Dražen Prelec's (2004) **Bayesian Truth Serum** (`score_bts`) to surface "surprisingly common" minority expert answers when ground truth is unavailable.
+Named after Glenn **Brier**'s (1950) strictly proper scoring rule and Robin Hanson's **LMSR** market orderbook, `brierbook` tracks online empirical-Bayes shrunk residual correlations across settled markets, collapses correlated clone weights ($N_{\text{eff}}$), compounds calibrated judges' bankrolls via strictly proper Brier/Log settlement, and provides Dražen Prelec's (2004) **Bayesian Truth Serum** (`score_bts`) and Witkowski & Parkes's (2012) **Robust BTS** (`score_rbts`) to surface "surprisingly common" minority expert answers when ground truth is unavailable.
 
 ![brierbook council vs majority vote money shot](./assets/money-shot.svg)
 
@@ -32,23 +87,36 @@ Named after Glenn **Brier**'s (1950) strictly proper scoring rule and Robin Hans
 
 ![brierbook live terminal session](./assets/demo.svg)
 
+This image is the benchmark's real output. [`docs/demo/capture.py`](./docs/demo/capture.py) runs the command and draws what it prints, so the image can be refreshed after a change. With the virtual environment from the Python install below active, run:
+
+```sh
+python docs/demo/capture.py --out assets/demo.svg --title "brierbook 5-judge council benchmark" --shown-command "python benchmarks/bench_council_vs_majority.py" -- python benchmarks/bench_council_vs_majority.py
+```
+
 ---
 
 ## Installation
 
-### Python (`PyPI` — prebuilt `abi3` wheels)
+The `brierbook` crate and the `brierbook` Python package are not published on crates.io or PyPI yet. Install from the repository instead.
+
+### Rust (from git, zero Python dependencies)
 
 ```bash
-pip install brierbook
-# or with uv:
-uv add brierbook
+cargo add brierbook --git https://github.com/david-engelmann/brierbook
 ```
 
-### Rust (`crates.io` — zero Python dependencies)
+### Python (build from a clone)
 
 ```bash
-cargo add brierbook
+git clone https://github.com/david-engelmann/brierbook
+cd brierbook
+python3 -m venv .venv
+source .venv/bin/activate
+pip install maturin
+maturin develop --release --manifest-path crates/brierbook-py/Cargo.toml
 ```
+
+The bindings compile as `abi3` wheels targeting Python 3.9 and newer.
 
 ---
 
@@ -109,7 +177,7 @@ fn main() -> Result<(), brierbook::BrierbookError> {
 }
 ```
 
-### New in v0.3.0: K-Outcome `CategoricalMarket`
+### Multi-Class `CategoricalMarket` (v0.3.0+)
 
 ```python
 from brierbook import CategoricalMarket
@@ -141,12 +209,9 @@ assert!((q.probs.iter().sum::<f64>() - 1.0).abs() < 1e-12);
 let _report = cm.settle("triage_42", 0).unwrap();
 ```
 
-> [!NOTE]
-> Categorical residual correlation is the centered Welford estimator, consistent with binary `Market` (see "New in v0.4.0" below). Before v0.4.0 it was an uncentered inner product of residual vectors, which mistook a shared bias for correlation.
+### Calibration Reports and Centered Categorical Correlation (v0.4.0)
 
-### New in v0.4.0: Calibration Reports and Centered Categorical Correlation
-
-`calibration_report(judge_id)` on both markets returns a `CalibrationReport`: ten equal-width reliability bins over the judge's settled forecasts (per bin: count, mean stated probability, observed frequency), the observation count, and the expected and maximum calibration errors (`ece`, `mce`). The binary market records one observation per settled market; the categorical market records one per class (stated class probability vs the class indicator), the standard per-class pooling.
+`calibration_report(judge_id)` on both `Market` and `CategoricalMarket` returns a `CalibrationReport`: ten equal-width reliability bins over the judge's settled forecasts (per bin: `count`, `mean_forecast`, `observed_frequency`), total `observations`, and expected / maximum calibration errors (`ece`, `mce`). Binary `Market` records one observation per settled market; `CategoricalMarket` records one per class (stated class probability vs. class indicator).
 
 ```python
 rep = market.calibration_report("llm_a")
@@ -161,7 +226,8 @@ assert_eq!(rep.bins.len(), 10);
 println!("ece={} mce={} n={}", rep.ece, rep.mce, rep.observations);
 ```
 
-The categorical residual correlation now uses the same centered Welford estimator as the binary market, applied componentwise to the per-class residual vectors with the running vector means carried per judge pair. A shared bias (both judges systematically overpredicting the same class) no longer reads as correlation, and at K = 2 the categorical correlation agrees with the binary market's on the mirrored stream to within rounding (asserted at 1e-12), because the K = 2 residual vector is `(-r, r)` for the binary residual `r` and the factor of two cancels in the correlation.
+> [!NOTE]
+> Categorical residual correlation uses the same centered Welford estimator as binary `Market`, applied componentwise to per-class residual vectors with running vector means per judge pair. A shared static bias no longer reads as error correlation, and at $K = 2$ `CategoricalMarket::residual_correlation` agrees with binary `Market::residual_correlation` to $10^{-12}$.
 
 ---
 
@@ -171,7 +237,7 @@ The categorical residual correlation now uses the same centered Welford estimato
 flowchart LR
     P["Judge Forecasts p_i ∈ [0, 1]<br/>+ Active Bankrolls B_i"] --> CORR["Shrunk Residual Correlation Matrix<br/>ρ̂_ij = (n_ij / (n_ij + κ)) corr(r_i, r_j)"]
     CORR --> DISC["Correlation-Discounted Weights<br/>w_i = B_i / (1 + γ Σ max(0, ρ̂_ij))"]
-    DISC --> LMSR["Log-Odds LMSR Equilibrium<br/>p_market = σ(Σ w_i logit(p_i) / Σ w_i)"]
+    DISC --> LMSR["Log-Odds LMSR Equilibrium<br/>p_market = σ(a · Σ w_i logit(p_i) / Σ w_i)"]
     LMSR --> SET["Proper Settlement (Brier / Log)<br/>B_i ← max(B_floor, B_i exp(η(s_i - s̄)))"]
     SET --> CORR
 ```
@@ -190,13 +256,13 @@ For active judges $i \in A$ with bankroll shares $u_i = B_i / \sum_{k \in A} B_k
 
 $$w_i = \frac{B_i}{1 + \gamma \sum_{j \in A, j \ne i} \max(0, \hat{\rho}_{ij})}, \qquad N_{\text{eff}} = \frac{1}{\sum_{i, j \in A} u_i u_j \max(0, \hat{\rho}_{ij})}$$
 
-Clipping forecasts to $[\epsilon, 1 - \epsilon]$ ($\epsilon = 10^{-6}$), the LMSR equilibrium and log-sum-exp stabilized cost are
+When `use_cholesky=True`, `brierbook` instead solves the precision system $\Sigma_{\text{pos}} \tilde{w} = \mathbf{1}$ via Cholesky factorization (with automatic diagonal jitter fallback) so blocks of redundant clones collapse to unit collective precision before multiplying by bankroll $B_i$. Clipping forecasts to $[\epsilon, 1 - \epsilon]$ ($\epsilon = 10^{-6}$) with optional log-odds extremization $a > 0$:
 
-$$\theta^* = \frac{\sum_{i \in A} w_i \operatorname{logit}(p_i)}{\sum_{i \in A} w_i}, \qquad p_{\text{market}} = \sigma(\theta^*), \qquad C(q) = b \ln\!\big(e^{q_1/b} + e^{q_0/b}\big)$$
+$$\theta^* = a \cdot \frac{\sum_{i \in A} w_i \operatorname{logit}(p_i)}{\sum_{i \in A} w_i}, \qquad p_{\text{market}} = \sigma(\theta^*), \qquad C(q) = b \ln\!\big(e^{q_1/b} + e^{q_0/b}\big)$$
 
 Upon `settle(market_id, y)`, each judge receives strictly proper score $s_i = -(p_i - y)^2$ (`"brier"`) or $s_i = y\ln p_i + (1-y)\ln(1-p_i)$ (`"log"`), updating wealth via $B_i \leftarrow \max\!\big(B_{\text{floor}},\, B_i \exp(\eta(s_i - \bar{s}))\big)$.
 
-### 2. Prelec (2004) Bayesian Truth Serum (`score_bts`)
+### 2. Prelec (2004) Bayesian Truth Serum (`score_bts`) & Witkowski–Parkes (`score_rbts`)
 
 For $N$ judges endorsing discrete option $c_r \in \{0, \dots, K-1\}$ with peer predictions $y^r \in \Delta^{K-1}$:
 
@@ -204,27 +270,29 @@ $$\bar{x}_k = \frac{\#\{r : c_r = k\} + \epsilon}{N + K\epsilon}, \qquad \tilde{
 
 $$S^r = \ln\!\left(\frac{\bar{x}_{c_r}}{\bar{y}_{c_r}}\right) + \sum_{k=0}^{K-1} \bar{x}_k \ln\!\left(\frac{y^r_k}{\bar{x}_k}\right)$$
 
+For small councils ($N \ge 3$), `score_rbts` pairs each agent $i$ with peer reference $j = (i + 1) \bmod N$ and peer predictor $k = (i + 2) \bmod N$, scoring predictions with a strictly proper quadratic rule against reference reports without large-sample asymptotic assumptions.
+
 ---
 
 ## API Reference
 
 | Type / Function | Signature | Description |
 | :--- | :--- | :--- |
-| `Market` | `(judges, ..., forgetting_factor=1.0, extremization=1.0, use_cholesky=False, max_settled_history=100000)` | Persistent multi-judge LMSR market with optional Cholesky precision pooling, log-odds extremization, EWMA forgetting, and `pickle` snapshots. |
-| `market.quote` / `submit_forecast` | `(market_id, predictions \| judge_id, prob) -> Consensus` | Synchronous batch or incremental streaming consensus (`p_market`, `effective_n`, `weights`, `entropy`, `lmsr_cost`). |
-| `market.settle` | `(market_id, outcome) -> SettlementReport` | Settles binary outcome `0`/`1`, updating bankrolls and shrunk residual correlations. |
-| `market.judge_stats` | `() -> dict[str, JudgeStats]` | Per-judge `bankroll`, `markets_settled`, `cumulative_score`, `mean_brier_loss`, `effective_weight`. |
-| `market.calibration_report` | `(judge_id) -> CalibrationReport` | Ten reliability bins (`count`, `mean_forecast`, `observed_frequency`) plus `observations`, `ece`, `mce` over the judge's settled forecasts. |
-| `CategoricalMarket` | `(judges, n_outcomes, initial_bankroll=100.0, ..., use_cholesky=False, max_settled_history=100000)` | Multi-class $K$-outcome simplex ($\Delta^{K-1}$) LMSR market (`pickle`-able). |
-| `cm.quote` / `submit_forecast` / `settle` | `(...) -> CategoricalConsensus \| CategoricalSettlement` | Simplex consensus (`probs` on $\Delta^{K-1}$, `effective_n`) and multi-class Brier/Log Kelly settlement. |
-| `cm.calibration_report` | `(judge_id) -> CalibrationReport` | Per-class pooled reliability bins and ECE/MCE over the judge's settled forecasts. |
+| `Market` | `(judges, initial_bankroll=100.0, liquidity_b=50.0, kelly_fraction=0.25, corr_penalty=1.0, shrinkage_k=10.0, bankroll_floor=1.0, scoring_rule="brier", forgetting_factor=1.0, extremization=1.0, use_cholesky=False, max_settled_history=100000)` | Persistent multi-judge binary LMSR market with row-sum or Cholesky correlation discounting, EWMA forgetting, and `to_bytes` / `from_bytes` / `pickle` snapshots. |
+| `market.quote` / `submit_forecast` | `(market_id, predictions \| judge_id, probability) -> Consensus` | Batch or incremental consensus (`p_market`, `effective_n`, `weights`, `entropy`, `lmsr_cost`). |
+| `market.settle` | `(market_id, outcome) -> SettlementReport` | Settles binary outcome `0`/`1`, updating bankrolls, calibration bins, and shrunk residual correlations. |
+| `market.judge_stats` / `residual_correlation` | `() -> dict[str, JudgeStats]` / `(judge_a, judge_b) -> float` | Per-judge `bankroll`, `markets_settled`, `cumulative_score`, `mean_brier_loss`, `effective_weight`, and shrunk pairwise residual correlation. |
+| `market.calibration_report` | `(judge_id) -> CalibrationReport` | Ten equal-width reliability bins (`count`, `mean_forecast`, `observed_frequency`) plus `observations`, `ece`, and `mce`. |
+| `CategoricalMarket` | `(judges, n_outcomes, initial_bankroll=100.0, ..., use_cholesky=False, max_settled_history=100000)` | Multi-class $K$-outcome simplex ($\Delta^{K-1}$) LMSR market with centered residual correlation (`to_bytes` / `from_bytes` / `pickle`). |
+| `cm.quote` / `submit_forecast` / `settle` | `(...) -> CategoricalConsensus \| CategoricalSettlement` | Simplex consensus (`probs`, `effective_n`, `weights`, `entropy`, `lmsr_cost`) and multi-class Brier/Log Kelly settlement. |
+| `cm.calibration_report` | `(judge_id) -> CalibrationReport` | Per-class pooled reliability bins and `ece`/`mce` over settled multi-class forecasts. |
 | `score_bts` / `score_rbts` | `(reports, peer_predictions) -> BtsResult` | Prelec (2004) BTS ($N \ge 2$) and Witkowski & Parkes (2012) small-council Robust BTS ($N \ge 3$). |
 
 ---
 
 ## Benchmark: 5-Judge Council Under Shared Blind Spots
 
-Reproduce locally with `./.venv/bin/python benchmarks/bench_council_vs_majority.py`:
+Reproduce locally with `python benchmarks/bench_council_vs_majority.py`:
 
 ```text
 brierbook 5-Judge Council Benchmark (600 trials, 3 correlated blind-spot judges + 2 independent)
@@ -252,21 +320,22 @@ Calibration (10-bin reliability over settled forecasts):
 
 ## The Agent Economics Suite
 
-`brierbook` is part of an eleven-library pure-Rust + Python microeconomic stack for reliable multi-agent systems:
+Each library implements one mechanism for one decision an autonomous agent system makes repeatedly.
 
-| Library | Mechanism | Production Problem Solved |
-| :--- | :--- | :--- |
-| [**`chow`**](https://github.com/david-engelmann/chow) | Costly State Verification & Bellman Cascades | Routes noisy inspection tiers & Stackelberg spot audits (`-75.0%` cost vs. static cutoff). |
-| [**`wald`**](https://github.com/david-engelmann/wald) | Anytime-Valid Betting E-Processes & A/B | Sequential evals, drift detectors & `e-BH` FDR (`-63.6%` samples, valid $\alpha \le 5\%$). |
-| **`brierbook`** *(this repo)* | Cholesky Correlation LMSR & Truth Serum | Discounts correlated LLM judge clones + small-$N$ RBTS (`82.2%` vs. `63.0%` majority vote). |
-| [**`kantor`**](https://github.com/david-engelmann/kantor) | Picard Min-Cut & Shadow-Price Context Compiler | Exact DAG ancestor closures with KV-cache & spam pricing (`100.3%` util @ `19.0%` cost). |
-| [**`deror`**](https://github.com/david-engelmann/deror) | Karma Clearinghouse, Bundles & Cycle Netting | Non-monetary Gale-Shapley / Walrasian locks & deadlock swaps (`1.0 ep` p99, `0` lockouts). |
-| [**`pigou`**](https://github.com/david-engelmann/pigou) | EIP-1559 Congestion Tolls & Naor Admission | Multi-resource token base-fees & queue tolls (`0` HTTP 429 storms, live `kantor` $\lambda_t$). |
-| [**`weitzman`**](https://github.com/david-engelmann/weitzman) | Pandora's Box Optimal Sequential Search | Exact reservation-price Best-of-$N$ & DAG probing (`>55%` compute saved vs. fixed Best-of-$N$). |
-| [**`harsanyi`**](https://github.com/david-engelmann/harsanyi) | Counterfactual DAG Shapley & Agent Pruning | Order-ideal Harsanyi attribution, synergy matrices & deadweight subagent pruning. |
-| [**`vickrey`**](https://github.com/david-engelmann/vickrey) | Second-Score Auctions, VCG & Escrows | Multi-attribute subagent procurement & Holmström–Laffont anti-shirking bonds. |
-| [**`kamenica`**](https://github.com/david-engelmann/kamenica) | Rational Inattention & Persuasion Auditing | Blahut–Arimoto telemetry compression & selective-disclosure sycophancy detection. |
-| [**`walras`**](https://github.com/david-engelmann/walras) | Fisher DRF & Arrow–Debreu General Equilibrium | Multi-resource Eisenberg–Gale / Leontief DRF shadow prices & 11-crate full-stack clearing. |
+| Library | Mechanism |
+| :--- | :--- |
+| [`chow`](https://github.com/david-engelmann/chow) | Costly state verification, Bellman cascades, and spot-audit scheduling |
+| [`wald`](https://github.com/david-engelmann/wald) | Anytime-valid betting e-processes, confidence sequences, and drift detectors |
+| **`brierbook`** *(this repo)* | Correlation-discounted judge markets, calibration reports, and Bayesian Truth Serum |
+| [`kantor`](https://github.com/david-engelmann/kantor) | Shadow-priced, dependency-closed context compilation and submodular overlap discounting |
+| [`deror`](https://github.com/david-engelmann/deror) | Non-monetary karma clearinghouse, matching, advance locks, and deadlock netting |
+| [`pigou`](https://github.com/david-engelmann/pigou) | Multi-resource congestion tolls, per-tenant budget caps, and queue admission pricing |
+| [`weitzman`](https://github.com/david-engelmann/weitzman) | Pandora's Box reservation prices, conjugate prior updates, and sequential search |
+| [`harsanyi`](https://github.com/david-engelmann/harsanyi) | Counterfactual DAG Shapley credit attribution, Owen sampling, and step pruning |
+| [`vickrey`](https://github.com/david-engelmann/vickrey) | Second-score procurement auctions, optimal reserve scores, VCG, and escrows |
+| [`kamenica`](https://github.com/david-engelmann/kamenica) | Rational-inattention channel frontier compression and persuasion auditing |
+| [`walras`](https://github.com/david-engelmann/walras) | Fisher, CES, and Arrow-Debreu general equilibrium clearing with KKT certificates |
+| [`scalepan`](https://github.com/david-engelmann/scalepan) | Pre-registered benchmarks comparing each mechanism against strong baselines |
 
 ---
 

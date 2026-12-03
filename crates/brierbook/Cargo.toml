@@ -5,7 +5,6 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage = "https://github.com/david-engelmann/brierbook"
 documentation = "https://docs.rs/brierbook"
 description = "Correlation-discounted LMSR prediction market and Bayesian Truth Serum aggregator"
 readme = "../../README.md"

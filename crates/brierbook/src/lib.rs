@@ -786,11 +786,9 @@ impl Market {
 
         let m = self.judge_ids.len();
         let ff = self.forgetting_factor;
-        for a in 0..open.active_entries.len() {
-            let (i, raw_pi, _, _) = open.active_entries[a];
+        for (a, &(i, raw_pi, _, _)) in open.active_entries.iter().enumerate() {
             let ri = raw_pi - y;
-            for b in (a + 1)..open.active_entries.len() {
-                let (j, raw_pj, _, _) = open.active_entries[b];
+            for &(j, raw_pj, _, _) in &open.active_entries[(a + 1)..] {
                 let rj = raw_pj - y;
                 let (lo, hi, r_lo, r_hi) = if i < j {
                     (i, j, ri, rj)
@@ -1886,10 +1884,8 @@ impl CategoricalMarket {
                 *entry = (vec![0.0; k], vec![0.0; k]);
             }
         }
-        for a in 0..open.active_entries.len() {
-            let (i, ref rpi, _, _) = open.active_entries[a];
-            for b in (a + 1)..open.active_entries.len() {
-                let (j, ref rpj, _, _) = open.active_entries[b];
+        for (a, &(i, ref rpi, _, _)) in open.active_entries.iter().enumerate() {
+            for &(j, ref rpj, _, _) in &open.active_entries[(a + 1)..] {
                 let (lo, hi, p_lo, p_hi) = if i < j {
                     (i, j, rpi, rpj)
                 } else {

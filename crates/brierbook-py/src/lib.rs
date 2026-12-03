@@ -17,7 +17,7 @@ fn to_py_err(err: BrierbookError) -> PyErr {
     PyValueError::new_err(err.to_string())
 }
 
-#[pyclass(name = "Consensus", module = "brierbook", frozen)]
+#[pyclass(name = "Consensus", module = "brierbook", frozen, from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyConsensus {
     inner: CoreConsensus,
@@ -63,7 +63,12 @@ impl PyConsensus {
     }
 }
 
-#[pyclass(name = "SettlementReport", module = "brierbook", frozen)]
+#[pyclass(
+    name = "SettlementReport",
+    module = "brierbook",
+    frozen,
+    from_py_object
+)]
 #[derive(Debug, Clone)]
 pub struct PySettlementReport {
     inner: CoreSettlementReport,
@@ -117,7 +122,7 @@ impl PySettlementReport {
     }
 }
 
-#[pyclass(name = "JudgeStats", module = "brierbook", frozen)]
+#[pyclass(name = "JudgeStats", module = "brierbook", frozen, from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyJudgeStats {
     inner: CoreJudgeStats,
@@ -166,7 +171,7 @@ impl PyJudgeStats {
     }
 }
 
-#[pyclass(name = "BtsResult", module = "brierbook", frozen)]
+#[pyclass(name = "BtsResult", module = "brierbook", frozen, from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyBtsResult {
     inner: CoreBtsResult,
@@ -207,7 +212,12 @@ impl PyBtsResult {
     }
 }
 
-#[pyclass(name = "CalibrationBinReport", module = "brierbook", frozen)]
+#[pyclass(
+    name = "CalibrationBinReport",
+    module = "brierbook",
+    frozen,
+    from_py_object
+)]
 #[derive(Debug, Clone)]
 pub struct PyCalibrationBinReport {
     inner: CoreCalBinReport,
@@ -252,7 +262,12 @@ impl PyCalibrationBinReport {
     }
 }
 
-#[pyclass(name = "CalibrationReport", module = "brierbook", frozen)]
+#[pyclass(
+    name = "CalibrationReport",
+    module = "brierbook",
+    frozen,
+    from_py_object
+)]
 #[derive(Debug, Clone)]
 pub struct PyCalibrationReport {
     inner: CoreCalReport,
@@ -412,14 +427,19 @@ impl PyMarket {
         Ok(Self { inner })
     }
 
-    fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<(PyObject, (Bound<'py, PyBytes>,))> {
+    fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<(Py<PyAny>, (Bound<'py, PyBytes>,))> {
         let cls = py.get_type::<Self>();
         let from_bytes = cls.getattr("from_bytes")?.unbind();
         Ok((from_bytes, (self.to_bytes(py),)))
     }
 }
 
-#[pyclass(name = "CategoricalConsensus", module = "brierbook", frozen)]
+#[pyclass(
+    name = "CategoricalConsensus",
+    module = "brierbook",
+    frozen,
+    from_py_object
+)]
 #[derive(Debug, Clone)]
 pub struct PyCategoricalConsensus {
     inner: CoreCatConsensus,
@@ -465,7 +485,12 @@ impl PyCategoricalConsensus {
     }
 }
 
-#[pyclass(name = "CategoricalSettlement", module = "brierbook", frozen)]
+#[pyclass(
+    name = "CategoricalSettlement",
+    module = "brierbook",
+    frozen,
+    from_py_object
+)]
 #[derive(Debug, Clone)]
 pub struct PyCategoricalSettlement {
     inner: CoreCatSettlement,
@@ -630,7 +655,7 @@ impl PyCategoricalMarket {
         Ok(Self { inner })
     }
 
-    fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<(PyObject, (Bound<'py, PyBytes>,))> {
+    fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<(Py<PyAny>, (Bound<'py, PyBytes>,))> {
         let cls = py.get_type::<Self>();
         let from_bytes = cls.getattr("from_bytes")?.unbind();
         Ok((from_bytes, (self.to_bytes(py),)))
@@ -658,7 +683,7 @@ fn score_bts(
 ) -> PyResult<PyBtsResult> {
     let checked = check_bts_reports(reports)?;
     let inner = py
-        .allow_threads(|| core_score_bts(&checked, &peer_predictions))
+        .detach(|| core_score_bts(&checked, &peer_predictions))
         .map_err(to_py_err)?;
     Ok(PyBtsResult { inner })
 }
@@ -671,7 +696,7 @@ fn score_rbts(
 ) -> PyResult<PyBtsResult> {
     let checked = check_bts_reports(reports)?;
     let inner = py
-        .allow_threads(|| core_score_rbts(&checked, &peer_predictions))
+        .detach(|| core_score_rbts(&checked, &peer_predictions))
         .map_err(to_py_err)?;
     Ok(PyBtsResult { inner })
 }
