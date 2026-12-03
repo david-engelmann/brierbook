@@ -4,6 +4,7 @@ This folder documents the `brierbook` crate and its Python bindings. Every page 
 
 | Page | What it covers |
 | :--- | :--- |
+| [results.md](./results.md) | The problem, why it matters now, the mechanism, and measured results, each with the command that produces it |
 | [api.md](./api.md) | Every public type and function, its parameters, defaults, result fields, snapshots, and errors |
 | [how-it-works.md](./how-it-works.md) | The quickstart weights, effective judge count, consensus and truth serum scores worked by hand, with a block that prints each result |
 | [../examples/README.md](../examples/README.md) | An index of the examples |
@@ -11,6 +12,9 @@ This folder documents the `brierbook` crate and its Python bindings. Every page 
 | [../crates/brierbook/examples/quickstart.rs](../crates/brierbook/examples/quickstart.rs) | The Rust quickstart shown in the README |
 | [../examples/quickstart.py](../examples/quickstart.py) | The matching flow through the Python `abi3` bindings |
 | [../examples/categorical_and_calibration.py](../examples/categorical_and_calibration.py) | Clone discounting on a three-class market and per-judge calibration reports |
+| [../examples/council_ablation.py](../examples/council_ablation.py) | The benchmark replayed with each part of the mechanism switched off in turn |
+| [../examples/small_council_truth_serum.py](../examples/small_council_truth_serum.py) | `score_bts` and `score_rbts` on a three-judge panel |
+| [../examples/snapshot_and_resume.py](../examples/snapshot_and_resume.py) | Saving and restoring a trained market with `to_bytes` and `pickle` |
 | [../crates/brierbook/tests/phase1_oracles.rs](../crates/brierbook/tests/phase1_oracles.rs) | Oracle tests checking properness, Cholesky clone invariance, and binary snapshot fuzzing |
 | [../crates/brierbook/tests/phase2_calibration.rs](../crates/brierbook/tests/phase2_calibration.rs) | Tests for 10-bin calibration reports (`ECE`/`MCE`) and centered categorical Welford correlation |
 | [../benchmarks/bench_council_vs_majority.py](../benchmarks/bench_council_vs_majority.py) | 5-judge council benchmark, with recorded provenance in [../benchmarks/results/latest.json](../benchmarks/results/latest.json) |

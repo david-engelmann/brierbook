@@ -50,62 +50,92 @@ const SNAP_CAT_BRIERBOOK: &[u8; 4] = b"BC03";
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum BrierbookError {
     #[error("judges list must be non-empty")]
+    /// The judge list is empty.
     EmptyJudges,
     #[error("judge id must be non-empty")]
+    /// A judge id is empty or only whitespace.
     EmptyJudgeId,
     #[error("duplicate judge id: '{0}'")]
+    /// Two judges share this id.
     DuplicateJudge(String),
     #[error("unknown judge id: '{0}'")]
+    /// This id does not name a registered judge.
     UnknownJudge(String),
     #[error("invalid initial_bankroll: {0} (must be finite and > 0)")]
+    /// `initial_bankroll` is not finite and positive. Holds the value.
     InvalidInitialBankroll(f64),
     #[error("invalid liquidity_b: {0} (must be finite and > 0)")]
+    /// `liquidity_b` is not finite and positive. Holds the value.
     InvalidLiquidity(f64),
     #[error("invalid kelly_fraction: {0} (must be finite and >= 0)")]
+    /// `kelly_fraction` is negative or not finite. Holds the value.
     InvalidKellyFraction(f64),
     #[error("invalid corr_penalty: {0} (must be finite and >= 0)")]
+    /// `corr_penalty` is negative or not finite. Holds the value.
     InvalidCorrPenalty(f64),
     #[error("invalid shrinkage_k: {0} (must be finite and >= 0)")]
+    /// `shrinkage_k` is negative or not finite. Holds the value.
     InvalidShrinkage(f64),
     #[error("invalid forgetting_factor: {0} (must be finite and in (0, 1])")]
+    /// `forgetting_factor` is outside `(0, 1]` or not finite. Holds the value.
     InvalidForgettingFactor(f64),
     #[error("invalid extremization: {0} (must be finite and > 0)")]
+    /// `extremization` is not finite and positive. Holds the value.
     InvalidExtremization(f64),
     #[error("invalid bankroll_floor: {floor} for initial_bankroll {initial} (must satisfy 0 < floor <= initial)")]
+    /// `bankroll_floor` (`floor`) is not in `(0, initial]`, where `initial` is `initial_bankroll`.
     InvalidBankrollFloor { floor: f64, initial: f64 },
     #[error("invalid scoring_rule: '{0}' (expected 'brier' or 'log')")]
+    /// A scoring rule name other than `brier` or `log`. Holds the name.
     InvalidScoringRule(String),
     #[error("market_id must be non-empty")]
+    /// A market id is empty or only whitespace.
     EmptyMarketId,
     #[error("predictions map for market '{0}' must be non-empty")]
+    /// A quote for this market id carried no predictions.
     EmptyPredictions(String),
     #[error("invalid prediction probability for judge '{judge}': {value} (must be finite and in [0, 1])")]
+    /// Judge `judge` gave the probability `value`, which is not finite or not in `[0, 1]`.
     InvalidProbability { judge: String, value: f64 },
     #[error("market '{0}' is already settled")]
+    /// This market id has already been settled.
     MarketAlreadySettled(String),
     #[error("unknown open market '{0}'")]
+    /// No open market has this id.
     UnknownMarket(String),
     #[error("invalid outcome: {0} (must be 0 or 1)")]
+    /// A binary outcome other than 0 or 1. Holds the value.
     InvalidOutcome(u8),
     #[error("categorical market requires n_outcomes >= 2 (got {0})")]
+    /// A categorical market was asked for fewer than 2 outcomes. Holds the count.
     InvalidOutcomeCount(usize),
     #[error("invalid categorical outcome: {outcome} (must be < {n_outcomes})")]
+    /// A categorical outcome `outcome` is not below `n_outcomes`.
     InvalidCategoricalOutcome { outcome: usize, n_outcomes: usize },
     #[error("invalid probability simplex for judge '{judge}' (must have length {expected_k}, finite in [0, 1], summing to 1)")]
+    /// Judge `judge` gave a forecast that is not a probability vector of length `expected_k`.
     InvalidSimplex { judge: String, expected_k: usize },
     #[error("BTS requires at least 2 judges (RBTS requires >= 3) and matching lengths (got reports={reports}, preds={preds})")]
+    /// Too few judges for the truth serum (2 for BTS, 3 for RBTS), or `reports` and `preds` differ in length.
     InvalidBtsShape { reports: usize, preds: usize },
     #[error("BTS requires at least 2 options (got {0})")]
+    /// A truth serum question has fewer than 2 options. Holds the count.
     InvalidBtsOptionCount(usize),
     #[error("BTS report at judge {judge} out of range: {report} >= {k}")]
+    /// Judge `judge` reported option `report`, which is not below the option count `k`.
     InvalidBtsReport {
+        /// Index of the judge.
         judge: usize,
+        /// The option it reported.
         report: usize,
+        /// Number of options.
         k: usize,
     },
     #[error("BTS peer prediction at judge {judge} is invalid (length must be {k}, finite >= 0, summing to 1)")]
+    /// Judge `judge` gave a peer prediction that is not a probability vector of length `k`.
     InvalidBtsPrediction { judge: usize, k: usize },
     #[error("invalid or corrupted binary snapshot: {0}")]
+    /// Bytes passed to `from_bytes` could not be decoded. Holds the reason.
     InvalidSnapshot(&'static str),
 }
 
@@ -113,12 +143,15 @@ pub enum BrierbookError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScoringRule {
+    /// Quadratic score, the negative squared error. `"brier"` in Python.
     Brier,
+    /// Logarithmic score, the log of the probability given to the outcome. `"log"` in Python.
     Log,
 }
 
 impl ScoringRule {
     #[must_use]
+    /// The rule's name as used in Python, `"brier"` or `"log"`.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Brier => "brier",
@@ -225,34 +258,53 @@ fn solve_spd_cholesky(a: &[f64], b: &[f64], n: usize) -> Option<Vec<f64>> {
 /// Aggregated market quote returned by [`Market::quote`] and [`Market::submit_forecast`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Consensus {
+    /// The question id.
     pub market_id: String,
+    /// Consensus probability of outcome 1, in `(0, 1)`.
     pub p_market: f64,
+    /// How many independent judges the active judges are worth, given their bankroll shares and positive residual correlations.
     pub effective_n: f64,
+    /// Each active judge's share of the pooling weight. The shares sum to 1.
     pub weights: BTreeMap<String, f64>,
+    /// Shannon entropy of `p_market`, in nats.
     pub entropy: f64,
+    /// LMSR cost at the consensus log odds, with liquidity `liquidity_b`.
     pub lmsr_cost: f64,
 }
 
 /// Realized settlement summary returned by [`Market::settle`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SettlementReport {
+    /// The question id.
     pub market_id: String,
+    /// The settled outcome, 0 or 1.
     pub outcome: u8,
+    /// The consensus probability that was quoted before settlement.
     pub p_market: f64,
+    /// Each judge's score on this question under the market's scoring rule. Only judges that forecast it appear.
     pub scores: BTreeMap<String, f64>,
+    /// Every judge's bankroll after the update.
     pub bankrolls: BTreeMap<String, f64>,
+    /// Squared error of `p_market`.
     pub market_brier_loss: f64,
+    /// Log loss of `p_market`.
     pub market_log_loss: f64,
 }
 
 /// Per-judge standing and historical performance statistics.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JudgeStats {
+    /// The judge id.
     pub judge_id: String,
+    /// Current bankroll.
     pub bankroll: f64,
+    /// Number of settled questions this judge forecast.
     pub markets_settled: usize,
+    /// Sum of this judge's scores over those questions.
     pub cumulative_score: f64,
+    /// Mean squared error of this judge's settled forecasts.
     pub mean_brier_loss: f64,
+    /// The judge's unnormalized pooling weight if every judge forecast now, its bankroll divided by 1 plus `corr_penalty` times its positive residual correlations with the others.
     pub effective_weight: f64,
 }
 
@@ -266,10 +318,15 @@ pub const CALIBRATION_BINS: usize = 10;
 /// empty bin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CalibrationBinReport {
+    /// Lower edge of the bin.
     pub lower: f64,
+    /// Upper edge of the bin.
     pub upper: f64,
+    /// Number of forecasts in the bin.
     pub count: f64,
+    /// Mean forecast in the bin, `None` when it is empty.
     pub mean_forecast: Option<f64>,
+    /// Share of the bin's forecasts whose outcome occurred, `None` when it is empty.
     pub observed_frequency: Option<f64>,
 }
 
@@ -286,10 +343,15 @@ pub struct CalibrationBinReport {
 /// forecasts reports zero observations and zero errors.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CalibrationReport {
+    /// The judge id.
     pub judge_id: String,
+    /// The ten reliability bins, lowest first.
     pub bins: Vec<CalibrationBinReport>,
+    /// Total observations across the bins.
     pub observations: f64,
+    /// Expected calibration error.
     pub ece: f64,
+    /// Maximum calibration error over nonempty bins.
     pub mce: f64,
 }
 
@@ -303,10 +365,15 @@ struct CalBin {
 /// Output of Prelec (2004) [`score_bts`] and Witkowski–Parkes (2012) [`score_rbts`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BtsResult {
+    /// Each judge's total score, information plus prediction.
     pub judge_scores: Vec<f64>,
+    /// Each judge's information score, which rewards an answer that is more common than predicted.
     pub information_scores: Vec<f64>,
+    /// Each judge's prediction score, which rewards predicting the actual answer shares.
     pub prediction_scores: Vec<f64>,
+    /// Mean total score of the judges who picked each option. An option nobody picked gets negative infinity.
     pub option_scores: Vec<f64>,
+    /// The option with the highest score. A tie within 1e-13 goes to the option more judges picked, then to the lower index.
     pub winning_option: usize,
 }
 
@@ -1432,8 +1499,9 @@ pub fn score_bts(
 }
 
 /// Compute Witkowski & Parkes (2012) Robust Bayesian Truth Serum (`score_rbts`) for small
-/// councils (`N >= 3`), pairing each judge `i` with distinct reference `(i+1)%N` and peer `(i+2)%N`
-/// for strict finite-sample incentive compatibility without a common prior.
+/// councils (`N >= 3`), for strict finite-sample incentive compatibility without a common prior.
+/// For `N <= 16` each judge's scores are averaged over every ordered pair of distinct reference
+/// and peer judges. Above 16, judge `i` is paired with reference `(i+1)%N` and peer `(i+2)%N`.
 pub fn score_rbts(
     reports: &[usize],
     peer_predictions: &[Vec<f64>],
@@ -1524,23 +1592,36 @@ pub fn score_rbts(
 /// Multi-class consensus quote on the `K`-outcome probability simplex `\Delta^{K-1}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CategoricalConsensus {
+    /// The question id.
     pub market_id: String,
+    /// Consensus probability of each outcome. The entries sum to 1.
     pub probs: Vec<f64>,
+    /// How many independent judges the active judges are worth.
     pub effective_n: f64,
+    /// Each active judge's share of the pooling weight. The shares sum to 1.
     pub weights: BTreeMap<String, f64>,
+    /// Shannon entropy of `probs`, in nats.
     pub entropy: f64,
+    /// Multi-outcome LMSR cost at the consensus, with liquidity `liquidity_b`.
     pub lmsr_cost: f64,
 }
 
 /// Multi-class proper-scoring settlement report on `\Delta^{K-1}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CategoricalSettlement {
+    /// The question id.
     pub market_id: String,
+    /// The settled outcome index.
     pub outcome: usize,
+    /// The consensus probabilities that were quoted before settlement.
     pub probs: Vec<f64>,
+    /// Each judge's score on this question. Only judges that forecast it appear.
     pub scores: BTreeMap<String, f64>,
+    /// Every judge's bankroll after the update.
     pub bankrolls: BTreeMap<String, f64>,
+    /// Half the squared distance between `probs` and the outcome's indicator vector.
     pub market_brier_loss: f64,
+    /// Negative log of the probability `probs` gave the outcome.
     pub market_log_loss: f64,
 }
 
@@ -1642,6 +1723,7 @@ impl CategoricalMarket {
     }
 
     #[must_use]
+    /// Number of outcomes `K`.
     pub const fn n_outcomes(&self) -> usize {
         self.n_outcomes
     }
@@ -1938,6 +2020,7 @@ impl CategoricalMarket {
     }
 
     #[must_use]
+    /// Return current [`JudgeStats`] for every registered judge.
     pub fn judge_stats(&self) -> BTreeMap<String, JudgeStats> {
         self.core.judge_stats()
     }
@@ -1948,6 +2031,7 @@ impl CategoricalMarket {
         self.core.calibration_report(judge_id)
     }
 
+    /// Shrunk residual correlation between two registered judges, computed over per-class residual vectors. 1 for a judge with itself.
     pub fn residual_correlation(
         &self,
         judge_a: &str,
@@ -1957,6 +2041,7 @@ impl CategoricalMarket {
     }
 
     #[must_use]
+    /// Serialize the full market state to bytes. The snapshot starts with the header `BC03`.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         buf.extend_from_slice(SNAP_CAT_BRIERBOOK);
@@ -2009,6 +2094,8 @@ impl CategoricalMarket {
         buf
     }
 
+    /// Restore a [`CategoricalMarket`] from bytes produced by [`CategoricalMarket::to_bytes`].
+    /// Snapshots without the trailing pair-means section that 0.4.0 added are also accepted.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, BrierbookError> {
         if bytes.len() < 20 || &bytes[..4] != SNAP_CAT_BRIERBOOK {
             return Err(BrierbookError::InvalidSnapshot("bad categorical magic"));

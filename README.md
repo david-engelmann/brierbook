@@ -87,7 +87,7 @@ clone_1: 90 observations, ECE 0.200, MCE 0.300
 | Multi-class $K$-outcome simplex ($\Delta^{K-1}$) market with centered componentwise Welford residual correlation | `CategoricalMarket::new`, `CategoricalMarket::with_options`, `CategoricalMarket::quote`, `CategoricalMarket::submit_forecast`, `CategoricalMarket::settle` |
 | Per-judge wealth, mean Brier loss, pairwise shrunk residual correlations, and 10-bin ECE/MCE reliability reports | `Market::judge_stats`, `Market::residual_correlation`, `Market::calibration_report`, `CategoricalMarket::calibration_report` |
 | Label-free peer-prediction truth serums for large and small ($N \ge 3$) judge councils | `score_bts`, `score_rbts` |
-| Deterministic binary snapshots (`BBM2`, `BBC1` / `BBC2`) and Python `pickle` support | `Market::to_bytes`, `Market::from_bytes`, `CategoricalMarket::to_bytes`, `CategoricalMarket::from_bytes` |
+| Deterministic binary snapshots (headers `BB02` and `BC03`) and Python `pickle` support | `Market::to_bytes`, `Market::from_bytes`, `CategoricalMarket::to_bytes`, `CategoricalMarket::from_bytes` |
 | Python `abi3` bindings with full `.pyi` type stubs | `crates/brierbook-py` |
 
 | Out of scope | Notes |
@@ -107,6 +107,7 @@ clone_1: 90 observations, ECE 0.200, MCE 0.300
 ## Docs
 
 - [docs/README.md](./docs/README.md) is the docs index.
+- [docs/results.md](./docs/results.md) gives the problem, the mechanism and the measured results on one page, with the command behind each number.
 - [docs/api.md](./docs/api.md) covers every public type, method, parameter default, result field, and error condition.
 - [docs/how-it-works.md](./docs/how-it-works.md) works the quickstart weights, effective judge count, consensus and truth serum scores by hand.
 - [examples/README.md](./examples/README.md) lists the examples and what each one shows.
