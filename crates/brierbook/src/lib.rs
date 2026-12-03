@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 //! Correlation-discounted & Cholesky-precision LMSR forecasting market, log-odds extremization,
 //! EWMA drift forgetting, and Prelec / Witkowski–Parkes Bayesian Truth Serum aggregators.
 //!
@@ -84,7 +85,12 @@ pub enum BrierbookError {
     InvalidExtremization(f64),
     #[error("invalid bankroll_floor: {floor} for initial_bankroll {initial} (must satisfy 0 < floor <= initial)")]
     /// `bankroll_floor` (`floor`) is not in `(0, initial]`, where `initial` is `initial_bankroll`.
-    InvalidBankrollFloor { floor: f64, initial: f64 },
+    InvalidBankrollFloor {
+        /// Bankroll floor given.
+        floor: f64,
+        /// Initial bankroll given.
+        initial: f64,
+    },
     #[error("invalid scoring_rule: '{0}' (expected 'brier' or 'log')")]
     /// A scoring rule name other than `brier` or `log`. Holds the name.
     InvalidScoringRule(String),
@@ -96,7 +102,12 @@ pub enum BrierbookError {
     EmptyPredictions(String),
     #[error("invalid prediction probability for judge '{judge}': {value} (must be finite and in [0, 1])")]
     /// Judge `judge` gave the probability `value`, which is not finite or not in `[0, 1]`.
-    InvalidProbability { judge: String, value: f64 },
+    InvalidProbability {
+        /// Judge id.
+        judge: String,
+        /// Probability value given.
+        value: f64,
+    },
     #[error("market '{0}' is already settled")]
     /// This market id has already been settled.
     MarketAlreadySettled(String),
@@ -111,13 +122,28 @@ pub enum BrierbookError {
     InvalidOutcomeCount(usize),
     #[error("invalid categorical outcome: {outcome} (must be < {n_outcomes})")]
     /// A categorical outcome `outcome` is not below `n_outcomes`.
-    InvalidCategoricalOutcome { outcome: usize, n_outcomes: usize },
+    InvalidCategoricalOutcome {
+        /// Realized outcome index given.
+        outcome: usize,
+        /// Number of outcomes configured on the market.
+        n_outcomes: usize,
+    },
     #[error("invalid probability simplex for judge '{judge}' (must have length {expected_k}, finite in [0, 1], summing to 1)")]
     /// Judge `judge` gave a forecast that is not a probability vector of length `expected_k`.
-    InvalidSimplex { judge: String, expected_k: usize },
+    InvalidSimplex {
+        /// Judge id.
+        judge: String,
+        /// Expected simplex length `K`.
+        expected_k: usize,
+    },
     #[error("BTS requires at least 2 judges (RBTS requires >= 3) and matching lengths (got reports={reports}, preds={preds})")]
     /// Too few judges for the truth serum (2 for BTS, 3 for RBTS), or `reports` and `preds` differ in length.
-    InvalidBtsShape { reports: usize, preds: usize },
+    InvalidBtsShape {
+        /// Length of `reports`.
+        reports: usize,
+        /// Length of `peer_predictions`.
+        preds: usize,
+    },
     #[error("BTS requires at least 2 options (got {0})")]
     /// A truth serum question has fewer than 2 options. Holds the count.
     InvalidBtsOptionCount(usize),
@@ -133,7 +159,12 @@ pub enum BrierbookError {
     },
     #[error("BTS peer prediction at judge {judge} is invalid (length must be {k}, finite >= 0, summing to 1)")]
     /// Judge `judge` gave a peer prediction that is not a probability vector of length `k`.
-    InvalidBtsPrediction { judge: usize, k: usize },
+    InvalidBtsPrediction {
+        /// Index of the judge.
+        judge: usize,
+        /// Expected option count `K`.
+        k: usize,
+    },
     #[error("invalid or corrupted binary snapshot: {0}")]
     /// Bytes passed to `from_bytes` could not be decoded. Holds the reason.
     InvalidSnapshot(&'static str),

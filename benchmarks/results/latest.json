@@ -5,7 +5,7 @@
     48.2
   ],
   "machine": {
-    "cpu": "AMD EPYC 9D25 (Muse VM, shared)",
+    "cpu": "AMD EPYC 9D25 (shared VM)",
     "os": "Linux-7.0.0-44-generic",
     "python": "3.12.3",
     "rustc": "1.91.1"

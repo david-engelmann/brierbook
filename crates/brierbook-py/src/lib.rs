@@ -1,3 +1,6 @@
+#![warn(missing_docs)]
+//! Python bindings for `brierbook` correlation-discounted forecasting markets and Bayesian Truth Serum.
+
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
@@ -17,6 +20,7 @@ fn to_py_err(err: BrierbookError) -> PyErr {
     PyValueError::new_err(err.to_string())
 }
 
+/// Correlation-discounted binary consensus quote returned by `Market.quote` or `submit_forecast`.
 #[pyclass(name = "Consensus", module = "brierbook", frozen, from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyConsensus {
@@ -69,6 +73,7 @@ impl PyConsensus {
     frozen,
     from_py_object
 )]
+/// Post-settlement scores, bankrolls, and market losses returned by `Market.settle`.
 #[derive(Debug, Clone)]
 pub struct PySettlementReport {
     inner: CoreSettlementReport,
@@ -122,6 +127,7 @@ impl PySettlementReport {
     }
 }
 
+/// Per-judge bankroll, settlement count, cumulative score, mean Brier loss, and effective weight.
 #[pyclass(name = "JudgeStats", module = "brierbook", frozen, from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyJudgeStats {
@@ -171,6 +177,7 @@ impl PyJudgeStats {
     }
 }
 
+/// Respondent and option scores returned by `score_bts` or `score_rbts`.
 #[pyclass(name = "BtsResult", module = "brierbook", frozen, from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyBtsResult {
@@ -218,6 +225,7 @@ impl PyBtsResult {
     frozen,
     from_py_object
 )]
+/// One reliability bin in a `CalibrationReport`.
 #[derive(Debug, Clone)]
 pub struct PyCalibrationBinReport {
     inner: CoreCalBinReport,
@@ -268,6 +276,7 @@ impl PyCalibrationBinReport {
     frozen,
     from_py_object
 )]
+/// Ten-bin reliability report with observation count, `ece`, and `mce`.
 #[derive(Debug, Clone)]
 pub struct PyCalibrationReport {
     inner: CoreCalReport,
@@ -313,6 +322,7 @@ impl PyCalibrationReport {
     }
 }
 
+/// Persistent multi-judge binary LMSR forecasting market with shrunk residual correlation discounting.
 #[pyclass(name = "Market", module = "brierbook")]
 pub struct PyMarket {
     inner: CoreMarket,
@@ -440,6 +450,7 @@ impl PyMarket {
     frozen,
     from_py_object
 )]
+/// Multi-class simplex consensus quote returned by `CategoricalMarket.quote` or `submit_forecast`.
 #[derive(Debug, Clone)]
 pub struct PyCategoricalConsensus {
     inner: CoreCatConsensus,
@@ -491,6 +502,7 @@ impl PyCategoricalConsensus {
     frozen,
     from_py_object
 )]
+/// Multi-class post-settlement scores, bankrolls, and losses returned by `CategoricalMarket.settle`.
 #[derive(Debug, Clone)]
 pub struct PyCategoricalSettlement {
     inner: CoreCatSettlement,
@@ -541,6 +553,7 @@ impl PyCategoricalSettlement {
     }
 }
 
+/// Persistent multi-judge `K`-outcome simplex forecasting market with centered residual correlation.
 #[pyclass(name = "CategoricalMarket", module = "brierbook")]
 pub struct PyCategoricalMarket {
     inner: CoreCatMarket,
