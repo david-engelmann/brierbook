@@ -82,7 +82,7 @@ Multi-class generalization over $K = \text{n\_outcomes} \ge 2$ mutually exclusiv
 
 Returns a `CalibrationReport` for a registered `judge_id`:
 - `judge_id`: judge identifier.
-- `bins`: 10 equal-width `CalibrationBinReport` entries (`[0.0, 0.1), ..., [0.9, 1.0]`), each with `lower`, `upper`, `count` (`f64`, weighted when `forgetting_factor < 1`), `mean_forecast` (`Option<f64>` / `float | None`, `None` when `count == 0`), and `observed_frequency` (`Option<f64>` / `float | None`).
+- `bins`: 10 equal-width `CalibrationBinReport` entries (`[0.0, 0.1), ..., [0.9, 1.0]`), each with `lower`, `upper`, `count` (`f64`, a lifetime count that `forgetting_factor` does not decay), `mean_forecast` (`Option<f64>` / `float | None`, `None` when `count == 0`), and `observed_frequency` (`Option<f64>` / `float | None`).
 - `observations`: total effective observations across all 10 bins (`1` per settled binary market; `K` per settled categorical market).
 - `ece`: expected calibration error $\sum_b (n_b / N) |\bar{p}_b - \bar{y}_b|$ (`0.0` when `observations == 0`).
 - `mce`: maximum calibration error $\max_{b : n_b > 0} |\bar{p}_b - \bar{y}_b|$ (`0.0` when `observations == 0`).
@@ -95,11 +95,11 @@ Label-free categorical peer prediction when ground truth is unobserved:
 - `reports`: slice/sequence of integer option indices `0..K` of length $N$ (`N >= 2` for `score_bts`; `N >= 3` for `score_rbts`).
 - `peer_predictions`: $N$ probability vectors of length $K \ge 2$, each summing to `1.0` within `1e-5`.
 
-Returns `BtsResult` with per-respondent `judge_scores`, `information_scores`, `prediction_scores`, endorsement-averaged `option_scores`, and `winning_option` (argmax of `option_scores`, breaking ties toward the lower index).
+Returns `BtsResult` with per-respondent `judge_scores`, `information_scores`, `prediction_scores`, endorsement-averaged `option_scores` (negative infinity for an option nobody picked), and `winning_option` (argmax of `option_scores`, where a tie within `1e-13` goes to the option more judges picked, then to the lower index). For `score_rbts` with `N <= 16`, each judge is scored against every ordered pair of distinct reference and peer judges and the scores are averaged. Above 16 it uses the fixed pairing `(i+1)%N`, `(i+2)%N`.
 
 ## Snapshots
 
-`Market::to_bytes` / `Market::from_bytes` (`BBM2` wire format, backward-compatible with `BBM1`) and `CategoricalMarket::to_bytes` / `CategoricalMarket::from_bytes` (`BBC2` wire format, backward-compatible with `BBC1`) serialize full market state, open forecasts, settled FIFO history, Welford moments, and calibration bins. Corrupt or truncated bytes return `BrierbookError::InvalidSnapshot`. Both Python classes support `pickle.dumps` / `pickle.loads` through the same byte format.
+`Market::to_bytes` / `Market::from_bytes` (header `BB02`) and `CategoricalMarket::to_bytes` / `CategoricalMarket::from_bytes` (header `BC03`) serialize full market state, open forecasts, settled FIFO history, Welford moments, and calibration bins. Corrupt or truncated bytes return `BrierbookError::InvalidSnapshot`. Both Python classes support `pickle.dumps` / `pickle.loads` through the same byte format.
 
 ## Errors
 
