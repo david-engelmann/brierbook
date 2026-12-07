@@ -500,3 +500,13 @@ fn snapshot_roundtrip_preserves_state() {
     assert_eq!(restored.to_bytes(), m.to_bytes());
     assert_eq!(restored.judge_stats(), m.judge_stats());
 }
+
+#[test]
+fn snapshot_rejects_inflated_judge_count_header() {
+    let mut bad = Vec::from(*b"BB02");
+    bad.extend_from_slice(&10_000_u64.to_le_bytes());
+    assert!(matches!(
+        Market::from_bytes(&bad),
+        Err(brierbook::BrierbookError::InvalidSnapshot(_))
+    ));
+}

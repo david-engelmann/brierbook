@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returning `InvalidSnapshot`. Found by the Phase 1 mutation fuzz.
   Every count is now bounded by the remaining input bytes (the
   pair-moment block by its exact 48-bytes-per-entry wire size)
-  before any allocation.
+  before any allocation, including judge-count and categorical
+  outcome-vector headers (regression-tested in `phase1_oracles`).
 
 ### Added
 - Phase 1 correctness hardening (brief §5, gates G1–G4):

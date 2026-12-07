@@ -1173,6 +1173,11 @@ impl Market {
         if m == 0 || m > 10_000 {
             return Err(BrierbookError::InvalidSnapshot("invalid judge count"));
         }
+        if m.saturating_mul(32) > bytes.len().saturating_sub(pos) {
+            return Err(BrierbookError::InvalidSnapshot(
+                "judge count exceeds remaining bytes",
+            ));
+        }
         let mut judge_ids = Vec::with_capacity(m);
         let mut judge_index = HashMap::with_capacity(m);
         for idx in 0..m {
@@ -2180,6 +2185,11 @@ impl CategoricalMarket {
                 .map_err(|_| BrierbookError::InvalidSnapshot("invalid UTF-8"))?
                 .to_owned();
             pos += mlen;
+            if n_outcomes.saturating_mul(8) > bytes.len().saturating_sub(pos) {
+                return Err(BrierbookError::InvalidSnapshot(
+                    "outcome vector exceeds remaining bytes",
+                ));
+            }
             let mut probs = Vec::with_capacity(n_outcomes);
             for _ in 0..n_outcomes {
                 probs.push(rd_f64(bytes, &mut pos)?);
@@ -2197,6 +2207,11 @@ impl CategoricalMarket {
                     .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
                 if j_idx >= core.judge_ids.len() {
                     return Err(BrierbookError::InvalidSnapshot("judge index out of range"));
+                }
+                if n_outcomes.saturating_mul(8) > bytes.len().saturating_sub(pos) {
+                    return Err(BrierbookError::InvalidSnapshot(
+                        "outcome vector exceeds remaining bytes",
+                    ));
                 }
                 let mut vp = Vec::with_capacity(n_outcomes);
                 for _ in 0..n_outcomes {
@@ -2217,6 +2232,11 @@ impl CategoricalMarket {
                     .map_err(|_| BrierbookError::InvalidSnapshot("overflow"))?;
                 if j_idx >= core.judge_ids.len() {
                     return Err(BrierbookError::InvalidSnapshot("judge index out of range"));
+                }
+                if n_outcomes.saturating_mul(16) > bytes.len().saturating_sub(pos) {
+                    return Err(BrierbookError::InvalidSnapshot(
+                        "outcome vector exceeds remaining bytes",
+                    ));
                 }
                 let mut raw_p = Vec::with_capacity(n_outcomes);
                 for _ in 0..n_outcomes {
