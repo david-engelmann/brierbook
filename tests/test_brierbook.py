@@ -387,3 +387,11 @@ def test_calibration_survives_pickle_python() -> None:
         cm.residual_correlation("cal", "clone_1"),
         abs_tol=1e-12,
     )
+
+def test_version_and_repr() -> None:
+    import brierbook
+    assert brierbook.__version__ == "0.4.0"
+    m = brierbook.Market(["j1", "j2"])
+    cm = brierbook.CategoricalMarket(["j1", "j2"], 3)
+    assert "Market(" in repr(m)
+    assert "CategoricalMarket(" in repr(cm)

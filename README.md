@@ -6,6 +6,7 @@
 
 **Sybil-resistant multi-judge forecasting markets, correlation discounting, and Bayesian Truth Serum for LLM councils.**
 
+[![CI](https://github.com/david-engelmann/brierbook/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/brierbook/actions/workflows/ci.yml)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20(abi3)-3776AB?style=flat-square&logo=python&logoColor=white)](./crates/brierbook-py/pyproject.toml)
 [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-10B981?style=flat-square&logo=rust)](./crates/brierbook/src/lib.rs)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8B5CF6?style=flat-square)](./LICENSE)

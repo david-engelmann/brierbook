@@ -437,6 +437,10 @@ impl PyMarket {
         Ok(Self { inner })
     }
 
+    fn __repr__(&self) -> String {
+        format!("Market(judges={})", self.inner.judge_stats().len())
+    }
+
     fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<(Py<PyAny>, (Bound<'py, PyBytes>,))> {
         let cls = py.get_type::<Self>();
         let from_bytes = cls.getattr("from_bytes")?.unbind();
@@ -666,6 +670,14 @@ impl PyCategoricalMarket {
     fn from_bytes(data: &[u8]) -> PyResult<Self> {
         let inner = CoreCatMarket::from_bytes(data).map_err(to_py_err)?;
         Ok(Self { inner })
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "CategoricalMarket(judges={}, outcomes={})",
+            self.inner.judge_stats().len(),
+            self.inner.n_outcomes(),
+        )
     }
 
     fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<(Py<PyAny>, (Bound<'py, PyBytes>,))> {

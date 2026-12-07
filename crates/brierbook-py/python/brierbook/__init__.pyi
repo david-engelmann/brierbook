@@ -16,6 +16,8 @@ __all__ = [
     "score_rbts",
 ]
 
+__version__: str
+
 _ScoringRuleName = Literal["brier", "log"]
 
 @final
