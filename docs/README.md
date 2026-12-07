@@ -21,6 +21,7 @@ This folder documents the `brierbook` crate and its Python bindings. Every page 
 | [demo/capture.py](./demo/capture.py) | Renders a real command's stdout to an SVG, used for [../assets/demo.svg](../assets/demo.svg) |
 | [../CHANGELOG.md](../CHANGELOG.md) | Release history from `0.1.0` through `0.4.0` |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Local formatting, clippy, rustdoc, stubtest, mypy, and test checks |
+| [math.md](./math.md) | Formal equations, decision rules, and theoretical guarantees |
 
 Running `cargo doc --no-deps -p brierbook --open` builds the full Rust API reference locally from source comments.
 
