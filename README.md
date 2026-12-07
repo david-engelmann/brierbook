@@ -1,6 +1,6 @@
 <div align="center">
 
-![brierbook, correlation-discounted LMSR and truth serum](./assets/banner.jpg)
+![brierbook, combine AI judges while discounting clones](./assets/banner.jpg)
 
 # brierbook
 

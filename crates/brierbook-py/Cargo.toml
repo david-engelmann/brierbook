@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Python bindings for brierbook correlation-discounted LMSR and BTS"
+description = "Python bindings for brierbook: combine multiple AI judges while automatically down-weighting correlated LLM clones"
 publish = false
 
 [lib]

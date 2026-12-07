@@ -5,12 +5,12 @@ build-backend = "maturin"
 [project]
 name = "brierbook"
 version = "0.4.0"
-description = "Correlation-discounted LMSR prediction market and Bayesian Truth Serum aggregator"
+description = "Combine multiple AI judges while automatically down-weighting correlated LLM clones"
 readme = "../../README.md"
 requires-python = ">=3.9"
 license = { file = "../../LICENSE" }
 authors = [{ name = "David Engelmann" }]
-keywords = ["lmsr", "prediction-market", "brier-score", "bayesian-truth-serum", "agent-economics"]
+keywords = ["ai-agents", "llm-judge", "forecasting", "aggregation", "scoring-rules"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",

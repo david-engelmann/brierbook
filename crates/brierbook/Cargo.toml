@@ -6,9 +6,9 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 documentation = "https://docs.rs/brierbook"
-description = "Correlation-discounted LMSR prediction market and Bayesian Truth Serum aggregator"
+description = "Combine multiple AI judges while automatically down-weighting correlated LLM clones"
 readme = "../../README.md"
-keywords = ["forecasting", "lmsr", "scoring-rules", "bayesian-truth-serum", "aggregation"]
+keywords = ["ai-agents", "llm-judge", "forecasting", "aggregation", "scoring-rules"]
 categories = ["mathematics", "science", "algorithms"]
 
 [dependencies]

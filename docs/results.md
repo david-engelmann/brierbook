@@ -1,6 +1,6 @@
 # brierbook in one page
 
-This page covers the problem `brierbook` solves, why it matters now, how the mechanism works and what it measurably does. Every number below comes from a command on this page, and each command is shown with its real output. Commands run from the repository root with the Python environment from the README's [Python build](../README.md#from-python) active.
+This page covers the problem `brierbook` solves, why it matters now, how the mechanism works and what it measurably does. Every number below comes from a command on this page, and each command is shown with its real output. Commands run from the repository root with the Python environment from the README's [Python build](../README.md#install--docs) active.
 
 ## The problem
 

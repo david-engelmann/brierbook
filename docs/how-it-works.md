@@ -71,7 +71,7 @@ Each option's score is the mean total score of the judges who picked it. Option 
 
 ## Check it yourself
 
-With the environment from the README's [Python build](../README.md#from-python) active, this block prints each result above.
+With the environment from the README's [Python build](../README.md#install--docs) active, this block prints each result above.
 
 ```python
 import math
