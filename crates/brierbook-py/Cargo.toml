@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Python bindings for brierbook: aggregate AI judge scores while discounting duplicate models"
+description = "Python bindings for brierbook: aggregate AI judge scores using Brier scoring, correlation discounting, and Bayesian Truth Serum"
 publish = false
 
 [lib]
