@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "brierbook"
 version = "0.4.0"
-description = "Combine multiple AI judges while automatically down-weighting correlated LLM clones"
+description = "Aggregate AI judge scores while discounting duplicate models"
 readme = "../../README.md"
 requires-python = ">=3.9"
 license = { file = "../../LICENSE" }
