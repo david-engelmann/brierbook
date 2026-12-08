@@ -7,6 +7,8 @@
 **Aggregate AI judge scores using Brier scoring, correlation discounting, and Bayesian Truth Serum**
 
 [![CI](https://github.com/david-engelmann/brierbook/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/brierbook/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/brierbook?style=flat-square&color=F59E0B)](https://crates.io/crates/brierbook)
+[![docs.rs](https://img.shields.io/docsrs/brierbook?style=flat-square)](https://docs.rs/brierbook)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20(abi3)-3776AB?style=flat-square&logo=python&logoColor=white)](./crates/brierbook-py/pyproject.toml)
 [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-10B981?style=flat-square&logo=rust)](./crates/brierbook/src/lib.rs)
 [![License: MIT](https://img.shields.io/badge/license-MIT-F59E0B?style=flat-square)](./LICENSE)
@@ -78,12 +80,20 @@ market.settle("pr_482", outcome=0)
 
 **Rust** (`crates/brierbook`):
 
+```sh
+cargo add brierbook
+```
+
+Or in `Cargo.toml`:
+
 ```toml
 [dependencies]
-brierbook = { git = "https://github.com/david-engelmann/brierbook" }
+brierbook = "0.4"
 ```
 
 **Python 3.9+** (`crates/brierbook-py`):
+
+Prebuilt wheels for Linux (`x86_64`, `aarch64`), macOS (`x86_64`, `aarch64`), and Windows (`x64`) are attached to [GitHub Releases](https://github.com/david-engelmann/brierbook/releases/latest). Or build from source:
 
 ```sh
 python3 -m venv .venv
