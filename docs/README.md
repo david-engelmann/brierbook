@@ -2,6 +2,13 @@
 
 This folder documents the `brierbook` crate and its Python bindings. Every page names the types and functions in [`crates/brierbook/src/lib.rs`](../crates/brierbook/src/lib.rs) that implement each mechanism.
 
+## Install
+
+```sh
+pip install brierbook   # Python 3.9+ (prebuilt wheels)
+cargo add brierbook   # Rust
+```
+
 | Page | What it covers |
 | :--- | :--- |
 | [results.md](./results.md) | The problem, why it matters now, the mechanism, and measured results, each with the command that produces it |

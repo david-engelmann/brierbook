@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "brierbook"
-version = "0.4.1"
+version = "0.4.2"
 description = "Aggregate AI judge scores using Brier scoring, correlation discounting, and Bayesian Truth Serum"
 readme = "../../README.md"
 requires-python = ">=3.9"

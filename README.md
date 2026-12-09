@@ -44,6 +44,11 @@ Put three slightly re-prompted GPT/Claude judges and two independent checkers in
 
 ## 30-Second Quickstart
 
+```sh
+pip install brierbook   # Python 3.9+ (prebuilt wheels)
+cargo add brierbook   # Rust
+```
+
 **Rust:**
 
 ```sh

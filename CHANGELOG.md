@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fuzzes of both market types that must never panic. Test counts:
   **13 Rust** (3 unit + 10 integration), **12 Python**.
 
+## [0.4.2] - 2026-12-09
+
+### Documentation
+- Added one-line `pip install brierbook` and `cargo add brierbook` install commands to the top of the `README.md` quickstart, `docs/README.md`, and `docs.rs` crate docs.
+
 ## [0.4.1] - 2026-12-08
 
 ### Fixed

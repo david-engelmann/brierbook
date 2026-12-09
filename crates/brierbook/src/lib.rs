@@ -9,6 +9,14 @@
 //! implements both Prelec (2004) Bayesian Truth Serum (`score_bts`) and Witkowski & Parkes (2012)
 //! small-council Robust Bayesian Truth Serum (`score_rbts`).
 //!
+//! # Install
+//!
+//! ```sh
+//! cargo add brierbook
+//! ```
+//!
+//! Python bindings are available via `pip install brierbook` (`import brierbook`).
+//!
 //! # Quickstart
 //!
 //! ```rust
