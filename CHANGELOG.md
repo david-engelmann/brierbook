@@ -40,6 +40,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fuzzes of both market types that must never panic. Test counts:
   **13 Rust** (3 unit + 10 integration), **12 Python**.
 
+## [0.4.1] - 2026-12-08
+
+### Fixed
+- Switched relative `README.md` asset and documentation links to canonical GitHub URLs so images and links render on `crates.io` and PyPI.
+
+### Changed
+- Added `homepage` metadata to `crates/brierbook/Cargo.toml` and updated `Cargo.lock` (`serde` / `serde_core` `1.0.230` and `serde_json` (`1.0.157`)).
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

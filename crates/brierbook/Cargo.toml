@@ -6,6 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 documentation = "https://docs.rs/brierbook"
+homepage = "https://github.com/david-engelmann/brierbook"
 description = "Aggregate AI judge scores using Brier scoring, correlation discounting, and Bayesian Truth Serum"
 readme = "../../README.md"
 keywords = ["ai-agents", "llm-judge", "forecasting", "aggregation", "scoring-rules"]

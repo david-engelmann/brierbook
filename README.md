@@ -1,6 +1,6 @@
 <div align="center">
 
-![brierbook, combine AI judges while discounting clones](./assets/banner.jpg)
+![brierbook, combine AI judges while discounting clones](https://raw.githubusercontent.com/david-engelmann/brierbook/main/assets/banner.jpg)
 
 # brierbook
 
@@ -10,9 +10,9 @@
 [![crates.io](https://img.shields.io/crates/v/brierbook?style=flat-square&color=F59E0B)](https://crates.io/crates/brierbook)
 [![docs.rs](https://img.shields.io/docsrs/brierbook?style=flat-square)](https://docs.rs/brierbook)
 [![PyPI](https://img.shields.io/pypi/v/brierbook?style=flat-square&color=3776AB)](https://pypi.org/project/brierbook/)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20(abi3)-3776AB?style=flat-square&logo=python&logoColor=white)](./crates/brierbook-py/pyproject.toml)
-[![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-10B981?style=flat-square&logo=rust)](./crates/brierbook/src/lib.rs)
-[![License: MIT](https://img.shields.io/badge/license-MIT-F59E0B?style=flat-square)](./LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20(abi3)-3776AB?style=flat-square&logo=python&logoColor=white)](https://github.com/david-engelmann/brierbook/blob/main/crates/brierbook-py/pyproject.toml)
+[![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-10B981?style=flat-square&logo=rust)](https://github.com/david-engelmann/brierbook/blob/main/crates/brierbook/src/lib.rs)
+[![License: MIT](https://img.shields.io/badge/license-MIT-F59E0B?style=flat-square)](https://github.com/david-engelmann/brierbook/blob/main/LICENSE)
 
 [**The Problem**](#the-problem) · [**Did It Work?**](#did-it-actually-work) · [**Quickstart**](#30-second-quickstart) · [**Docs**](#install--docs)
 
@@ -30,7 +30,7 @@ Put three slightly re-prompted GPT/Claude judges and two independent checkers in
 
 **Yes, decisively: 82.2% vs 63.0% accuracy (and 0.0053 vs 0.1434 Brier loss under herding in `scalepan`).**
 
-![brierbook accuracy and learned judge bankrolls](./assets/money-shot.svg)
+![brierbook accuracy and learned judge bankrolls](https://raw.githubusercontent.com/david-engelmann/brierbook/main/assets/money-shot.svg)
 
 | Aggregator (600 trials, 3 clones + 2 independent) | Brier Error (Lower Better) | Accuracy |
 | :--- | :--- | :--- |
@@ -73,7 +73,7 @@ market.settle("pr_482", outcome=0)
 <details>
 <summary>Terminal session recording</summary>
 
-![brierbook live terminal session](./assets/demo.svg)
+![brierbook live terminal session](https://raw.githubusercontent.com/david-engelmann/brierbook/main/assets/demo.svg)
 
 </details>
 
@@ -107,10 +107,10 @@ python3 -m venv .venv
 ```
 
 **Documentation:**
-- [How it works](./docs/how-it-works.md): How bankrolls and clone correlation updates work step by step
-- [Math spec](./docs/math.md): Welford co-moment shrinkage, proper scoring rules, and BTS
-- [API reference](./docs/api.md): Full Market and score_bts Rust & Python API
-- [Results & benchmark JSON](./docs/results.md): Full calibration reliability tables and trial logs
+- [How it works](https://github.com/david-engelmann/brierbook/blob/main/docs/how-it-works.md): How bankrolls and clone correlation updates work step by step
+- [Math spec](https://github.com/david-engelmann/brierbook/blob/main/docs/math.md): Welford co-moment shrinkage, proper scoring rules, and BTS
+- [API reference](https://github.com/david-engelmann/brierbook/blob/main/docs/api.md): Full Market and score_bts Rust & Python API
+- [Results & benchmark JSON](https://github.com/david-engelmann/brierbook/blob/main/docs/results.md): Full calibration reliability tables and trial logs
 
 ## The Agent Economics Suite
 
@@ -131,4 +131,4 @@ python3 -m venv .venv
 
 ## License
 
-MIT. Copyright (c) 2026 David Engelmann. See [LICENSE](./LICENSE).
+MIT. Copyright (c) 2026 David Engelmann. See [LICENSE](https://github.com/david-engelmann/brierbook/blob/main/LICENSE).
