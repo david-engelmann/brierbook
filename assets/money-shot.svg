@@ -51,5 +51,5 @@
   <rect x="736" y="350" width="212" height="20" rx="5" fill="#1E293B" fill-opacity="0.55"/>
   <rect x="736" y="350" width="4.0" height="20" rx="5" fill="#EF4444"/>
   <text x="750.0" y="366" fill="#FCA5A5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">5.0 (floored)</text>
-  <text x="594" y="426" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12">Measured clone correlation = 0.990 -> collapsed 3 clones into 1.04 effective voters.</text>
+  <text x="594" y="426" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12">Measured clone correlation = 0.990; 5-judge panel concentrates to N_eff = 1.04.</text>
 </svg>

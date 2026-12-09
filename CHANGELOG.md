@@ -5,13 +5,24 @@ All notable changes to `brierbook` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Changed
-- Launch-readiness packaging & polish: `crates/brierbook/LICENSE` for clean `.crate` archives, Python package `__version__`, live CI badge in `README.md`, automated GitHub Release artifact upload in `release.yml`, `__repr__` across stateful Python classes.
-- Upgraded `brierbook-py` Python bindings from `pyo3 0.24` to `pyo3 0.30.1` (`abi3-py39`), added `docs/` API reference and index, and refreshed `assets/demo.svg` via `docs/demo/capture.py`.
+## [0.4.3] - 2026-12-09
 
 ### Fixed
+- Aligned the `scalepan` Q5 herding figure in `README.md` (`0.0056` vs `0.1434` Brier loss), clarified panel `effective_n` wording in `README.md` and `assets/money-shot.svg`, and used `score_bts` in the Python quickstart.
+- Removed the redundant `package.homepage` key from `crates/brierbook/Cargo.toml` to eliminate the Cargo manifest warning.
+
+### Documentation
+- Updated `docs/README.md` table descriptions.
+
+## [0.4.2] - 2026-12-09
+
+### Documentation
+- Added one-line `pip install brierbook` and `cargo add brierbook` install commands to the top of the `README.md` quickstart, `docs/README.md`, and `docs.rs` crate docs.
+
+## [0.4.1] - 2026-12-08
+
+### Fixed
+- Switched relative `README.md` asset and documentation links to canonical GitHub URLs so images and links render on `crates.io` and PyPI.
 - **Snapshot deserialization could be driven into an allocation
   abort by a corrupt count field.** `Market::from_bytes` and
   `CategoricalMarket::from_bytes` fed wire counts (`n_settled`,
@@ -26,6 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before any allocation, including judge-count and categorical
   outcome-vector headers (regression-tested in `phase1_oracles`).
 
+### Changed
+- Added `homepage` metadata to `crates/brierbook/Cargo.toml` and updated `Cargo.lock` (`serde` / `serde_core` `1.0.230` and `serde_json` `1.0.157`).
+- Launch-readiness packaging & polish: `crates/brierbook/LICENSE` for clean `.crate` archives, Python package `__version__`, live CI badge in `README.md`, automated GitHub Release artifact upload in `release.yml`, `__repr__` across stateful Python classes.
+- Upgraded `brierbook-py` Python bindings from `pyo3 0.24` to `pyo3 0.30.1` (`abi3-py39`), added `docs/` API reference and index, and refreshed `assets/demo.svg` via `docs/demo/capture.py`.
+
 ### Added
 - Phase 1 correctness hardening (brief §5, gates G1–G4):
   `crates/brierbook/tests/phase1_oracles.rs` (10 tests) checks
@@ -39,19 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cost/shift/price identities, and 10,000-mutation `from_bytes`
   fuzzes of both market types that must never panic. Test counts:
   **13 Rust** (3 unit + 10 integration), **12 Python**.
-
-## [0.4.2] - 2026-12-09
-
-### Documentation
-- Added one-line `pip install brierbook` and `cargo add brierbook` install commands to the top of the `README.md` quickstart, `docs/README.md`, and `docs.rs` crate docs.
-
-## [0.4.1] - 2026-12-08
-
-### Fixed
-- Switched relative `README.md` asset and documentation links to canonical GitHub URLs so images and links render on `crates.io` and PyPI.
-
-### Changed
-- Added `homepage` metadata to `crates/brierbook/Cargo.toml` and updated `Cargo.lock` (`serde` / `serde_core` `1.0.230` and `serde_json` (`1.0.157`)).
 
 ## [0.4.0] - 2026-12-01
 

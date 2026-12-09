@@ -24,11 +24,11 @@
 
 Put three slightly re-prompted GPT/Claude judges and two independent checkers in a voting panel, and naive majority vote fails whenever the three LLM clones share a blind spot: they outvote truth 3-to-2 every time.
 
-`brierbook` maintains an accuracy track record for every judge, learns pairwise error correlations over time, and collapses correlated clones into their true effective vote count (`1.04` effective votes instead of `3`). It also includes a label-free **Bayesian Truth Serum** (`score_bts`) for cases with no ground truth yet.
+`brierbook` maintains an accuracy track record for every judge, learns pairwise error correlations over time, and discounts correlated clones by their measured error correlation while tracking the panel's true effective independent judge count (`effective_n`). It also includes a label-free **Bayesian Truth Serum** (`score_bts`) for cases with no ground truth yet.
 
 ## Did It Actually Work?
 
-**Yes, decisively: 82.2% vs 63.0% accuracy (and 0.0053 vs 0.1434 Brier loss under herding in `scalepan`).**
+**Yes, decisively: 82.2% vs 63.0% accuracy (and 0.0056 vs 0.1434 Brier loss under herding in `scalepan`).**
 
 ![brierbook accuracy and learned judge bankrolls](https://raw.githubusercontent.com/david-engelmann/brierbook/main/assets/money-shot.svg)
 
@@ -73,6 +73,9 @@ market = Market(judges=["llm_a", "llm_b", "llm_c", "fast_cal", "det_signal"], ke
 quote = market.quote("pr_482", {"llm_a": 0.88, "llm_b": 0.87, "llm_c": 0.89, "fast_cal": 0.22, "det_signal": 0.10})
 print(quote.p_market, quote.effective_n)
 market.settle("pr_482", outcome=0)
+
+bts = score_bts([0, 0, 1], [[0.9, 0.1], [0.9, 0.1], [0.67, 0.33]])
+print("BTS winner:", bts.winning_option)
 ```
 
 <details>

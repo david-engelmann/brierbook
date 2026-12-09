@@ -15,7 +15,7 @@ cargo add brierbook   # Rust
 | [api.md](./api.md) | Every public type and function, its parameters, defaults, result fields, snapshots, and errors |
 | [how-it-works.md](./how-it-works.md) | The quickstart weights, effective judge count, consensus and truth serum scores worked by hand, with a block that prints each result |
 | [../examples/README.md](../examples/README.md) | An index of the examples |
-| [../README.md](../README.md) | Overview, reproducible `cargo run` quickstart, scope table, math specification, and benchmark |
+| [../README.md](../README.md) | Plain-English overview, benchmark chart, quickstart, and suite links |
 | [../crates/brierbook/examples/quickstart.rs](../crates/brierbook/examples/quickstart.rs) | The Rust quickstart shown in the README |
 | [../examples/quickstart.py](../examples/quickstart.py) | The matching flow through the Python `abi3` bindings |
 | [../examples/categorical_and_calibration.py](../examples/categorical_and_calibration.py) | Clone discounting on a three-class market and per-judge calibration reports |
@@ -26,7 +26,7 @@ cargo add brierbook   # Rust
 | [../crates/brierbook/tests/phase2_calibration.rs](../crates/brierbook/tests/phase2_calibration.rs) | Tests for 10-bin calibration reports (`ECE`/`MCE`) and centered categorical Welford correlation |
 | [../benchmarks/bench_council_vs_majority.py](../benchmarks/bench_council_vs_majority.py) | 5-judge council benchmark, with recorded provenance in [../benchmarks/results/latest.json](../benchmarks/results/latest.json) |
 | [demo/capture.py](./demo/capture.py) | Renders a real command's stdout to an SVG, used for [../assets/demo.svg](../assets/demo.svg) |
-| [../CHANGELOG.md](../CHANGELOG.md) | Release history from `0.1.0` through `0.4.0` |
+| [../CHANGELOG.md](../CHANGELOG.md) | Release history |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Local formatting, clippy, rustdoc, stubtest, mypy, and test checks |
 | [math.md](./math.md) | Formal equations, decision rules, and theoretical guarantees |
 
