@@ -1,55 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-label="brierbook accuracy and learned judge bankrolls">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-label="brierbook v0.5 honest comparison vs Follow-the-Leader">
   <rect width="1120" height="480" rx="16" fill="#0B1120"/>
-  <text x="28" y="38" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="20" font-weight="700">brierbook: 82% vs 63% Accuracy When 3 LLM Judges Share a Blind Spot</text>
-  <text x="28" y="61" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13">600 trials with 3 correlated LLM clones + 2 independent checkers (benchmarks/results/latest.json)</text>
-  <rect x="943" y="20" width="149" height="32" rx="16" fill="#064E3B" fill-opacity="0.55" stroke="#10B981" stroke-width="1.2"/>
-  <text x="1017.5" y="40" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.4">+19.2% ACCURACY</text>
-
+  <text x="28" y="38" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="19.5" font-weight="700">brierbook: Loses Q1 to Follow-the-Leader (18/18); Ties Without Oracle</text>
+  <text x="28" y="61" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12.5">scalepan v0.5 (Brier loss, lower is better): Follow-the-Leader &amp; accuracy weighting</text>
+  <rect x="870" y="20" width="222" height="32" rx="16" fill="#78350F" fill-opacity="0.6" stroke="#F59E0B" stroke-width="1.2"/>
+  <text x="981" y="40" text-anchor="middle" fill="#FCD34D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="700">VERDICT: TIE / LOSS</text>
   <rect x="28" y="84" width="520" height="368" rx="12" fill="#111827" stroke="#1F2937" stroke-width="1.2"/>
-  <text x="50" y="114" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="15" font-weight="700">Panel Accuracy (Higher) &amp; Brier Error (Lower Is Better)</text>
-
-  <text x="50" y="165" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">brierbook</text>
-  <text x="50" y="181" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">Weighted + clone-cut</text>
-  <rect x="195" y="154" width="146" height="24" rx="5" fill="#1E293B" fill-opacity="0.55"/>
-  <rect x="195" y="154" width="120.0" height="24" rx="5" fill="#10B981"/>
-  <text x="325.0" y="170" fill="#10B981" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">82.2% acc  (0.142 err)</text>
-  <text x="195" y="193" fill="#6EE7B7" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11.5">Trusts accurate checkers; down-weights correlated clones</text>
-  <text x="50" y="247" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="600">Equal Average</text>
-  <text x="50" y="263" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">1 vote per judge</text>
-  <rect x="195" y="236" width="146" height="24" rx="5" fill="#1E293B" fill-opacity="0.55"/>
-  <rect x="195" y="236" width="92.0" height="24" rx="5" fill="#64748B"/>
-  <text x="297.0" y="252" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">63.0% acc  (0.216 err)</text>
-  <text x="195" y="275" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11.5">Clones get 3 votes vs 2 independent checkers</text>
-  <text x="50" y="329" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="600">Majority Vote</text>
-  <text x="50" y="345" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">Simple 3-of-5 vote</text>
-  <rect x="195" y="318" width="146" height="24" rx="5" fill="#1E293B" fill-opacity="0.55"/>
-  <rect x="195" y="318" width="92.0" height="24" rx="5" fill="#EF4444"/>
-  <text x="297.0" y="334" fill="#FCA5A5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">63.0% acc  (0.370 err)</text>
-  <text x="195" y="357" fill="#FCA5A5" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11.5">Same 3 clones force a blind 3-to-2 majority every time</text>
+  <text x="50" y="114" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="14.5" font-weight="700">Mean Brier Loss (Lower Is Better)</text>
+  <text x="50" y="160" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">Q1 FTL (with oracle)</text>
+  <text x="50" y="176" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">Picks det_sig immediately</text>
+  <rect x="215" y="148" width="195" height="22" rx="5" fill="#1E293B" fill-opacity="0.6"/>
+  <rect x="215" y="148" width="9.5" height="22" rx="5" fill="#10B981"/>
+  <text x="418" y="163" fill="#10B981" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700">0.0045 (best)</text>
+  <text x="50" y="212" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">Q1 brierbook</text>
+  <text x="50" y="228" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">Cholesky market lag</text>
+  <rect x="215" y="200" width="195" height="22" rx="5" fill="#1E293B" fill-opacity="0.6"/>
+  <rect x="215" y="200" width="12.4" height="22" rx="5" fill="#EF4444"/>
+  <text x="418" y="215" fill="#EF4444" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700">0.0059 (-0.0015)</text>
+  <text x="50" y="264" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">No-Oracle FTL</text>
+  <text x="50" y="280" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">5 noisy judges, r=0.12</text>
+  <rect x="215" y="252" width="195" height="22" rx="5" fill="#1E293B" fill-opacity="0.6"/>
+  <rect x="215" y="252" width="137.6" height="22" rx="5" fill="#F59E0B"/>
+  <text x="418" y="267" fill="#F59E0B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700">0.0654</text>
+  <text x="50" y="316" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">No-Oracle brierbook</text>
+  <text x="50" y="332" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">5 noisy judges, r=0.12</text>
+  <rect x="215" y="304" width="195" height="22" rx="5" fill="#1E293B" fill-opacity="0.6"/>
+  <rect x="215" y="304" width="138.6" height="22" rx="5" fill="#38BDF8"/>
+  <text x="418" y="319" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700">0.0659 (tie)</text>
+  <text x="50" y="368" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">No-Oracle Mean</text>
+  <text x="50" y="384" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">Unweighted 5-judge avg</text>
+  <rect x="215" y="356" width="195" height="22" rx="5" fill="#1E293B" fill-opacity="0.6"/>
+  <rect x="215" y="356" width="195.0" height="22" rx="5" fill="#64748B"/>
+  <text x="418" y="371" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700">0.0927</text>
   <rect x="572" y="84" width="520" height="368" rx="12" fill="#111827" stroke="#1F2937" stroke-width="1.2"/>
-  <text x="594" y="114" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="15" font-weight="700">How It Works: Learned Judge Weights After 600 Trials</text>
-
-  <text x="594" y="153" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">det_signal</text>
-  <text x="594" y="169" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">Independent rule</text>
-  <rect x="736" y="142" width="212" height="20" rx="5" fill="#1E293B" fill-opacity="0.55"/>
-  <rect x="736" y="142" width="203.3" height="20" rx="5" fill="#10B981"/>
-  <text x="949.3" y="158" fill="#10B981" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">575.4</text>
-  <text x="594" y="205" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="600">fast_cal</text>
-  <text x="594" y="221" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11">Independent model</text>
-  <rect x="736" y="194" width="212" height="20" rx="5" fill="#1E293B" fill-opacity="0.55"/>
-  <rect x="736" y="194" width="7.3" height="20" rx="5" fill="#38BDF8"/>
-  <text x="753.3" y="210" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">20.8</text>
-  <text x="594" y="263" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="600">llm_a (clone 1)</text>
-  <rect x="736" y="246" width="212" height="20" rx="5" fill="#1E293B" fill-opacity="0.55"/>
-  <rect x="736" y="246" width="4.0" height="20" rx="5" fill="#EF4444"/>
-  <text x="750.0" y="262" fill="#FCA5A5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">5.0 (floored)</text>
-  <text x="594" y="315" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="600">llm_b (clone 2)</text>
-  <rect x="736" y="298" width="212" height="20" rx="5" fill="#1E293B" fill-opacity="0.55"/>
-  <rect x="736" y="298" width="4.0" height="20" rx="5" fill="#EF4444"/>
-  <text x="750.0" y="314" fill="#FCA5A5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">5.0 (floored)</text>
-  <text x="594" y="367" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="600">llm_c (clone 3)</text>
-  <rect x="736" y="350" width="212" height="20" rx="5" fill="#1E293B" fill-opacity="0.55"/>
-  <rect x="736" y="350" width="4.0" height="20" rx="5" fill="#EF4444"/>
-  <text x="750.0" y="366" fill="#FCA5A5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700">5.0 (floored)</text>
-  <text x="594" y="426" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12">Measured clone correlation = 0.990; 5-judge panel concentrates to N_eff = 1.04.</text>
+  <text x="594" y="114" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="14.5" font-weight="700">Strong-Baseline Findings (scalepan v0.5)</text>
+  <rect x="594" y="138" width="476" height="58" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1"/>
+  <text x="608" y="157" fill="#FCD34D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="700">LOSS</text>
+  <text x="688" y="157" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">Follow-the-Leader won 18/18 Q1</text>
+  <text x="608" y="179" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12">det_sig was generated from y; picking lowest-loss judge beats LMSR.</text>
+  <rect x="594" y="212" width="476" height="58" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1"/>
+  <text x="608" y="231" fill="#FCD34D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="700">TIE</text>
+  <text x="688" y="231" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">No-oracle panel ties FTL (++---)</text>
+  <text x="608" y="253" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12">On realistic noisy judges, margin flips -0.0016 to +0.0006 across seeds.</text>
+  <rect x="594" y="286" width="476" height="58" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1"/>
+  <text x="608" y="305" fill="#FCD34D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="700">NOTE</text>
+  <text x="688" y="305" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="13" font-weight="700">Reference correlation engine</text>
+  <text x="608" y="327" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="12">Beats unweighted clone voting (0.0927); requires settled labels.</text>
+  <text x="594" y="428" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-size="11.5">Strongest simple baseline: Follow-the-Leader (lowest cumulative Brier error).</text>
 </svg>
