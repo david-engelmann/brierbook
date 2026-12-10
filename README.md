@@ -28,19 +28,22 @@ Put three slightly re-prompted GPT/Claude judges and two independent checkers in
 
 ## Did It Actually Work?
 
-**Yes, decisively: 82.2% vs 63.0% accuracy (and 0.0056 vs 0.1434 Brier loss under herding in `scalepan`).**
+**Verdict: Loss in original `scalepan` Q1 (`0.0059` vs `0.0045` Follow-the-Leader across `18/18` cells, `-----`), and Tie on a fair no-oracle panel (`0.0659` vs `0.0654`, margin `-0.0005`, `++---`). Role: reference / teaching implementation of correlation-discounted proper scoring.**
 
-![brierbook accuracy and learned judge bankrolls](https://raw.githubusercontent.com/david-engelmann/brierbook/main/assets/money-shot.svg)
+![brierbook vs follow-the-leader strong baseline](https://raw.githubusercontent.com/david-engelmann/brierbook/main/assets/money-shot.svg)
 
-| Aggregator (600 trials, 3 clones + 2 independent) | Brier Error (Lower Better) | Accuracy |
-| :--- | :--- | :--- |
-| **`brierbook` (correlation-weighted)** | **0.1422** | **82.17%** |
-| Equal-weight average | 0.2159 | 63.00% |
-| Majority vote | 0.3700 | 63.00% |
+In the pre-registered [`scalepan` v0.5 audit](https://github.com/david-engelmann/scalepan/blob/main/docs/results.md) (comparing against **Follow-the-Leader** (FTL): pick the single judge with lowest cumulative Brier loss so far, plus accuracy-weighted averaging):
 
-**When it helps vs. when it does not:**
-- **Confirmed across all seeds & adversarial strategies (`scalepan` Q1/Q5/R3):** Works under truthful reporting (0.0053 vs 0.0651 mean error), clone spam, strategic shading, and adaptive herding (0.0056 vs 0.1434), replicating on 5/5 alternate seeds.
-- **What it assumes:** You eventually settle some decisions against true outcomes so the correlation tracker can learn which judges are accurate vs. clones (unless using label-free `score_bts` with peer predictions).
+| Benchmark Panel & Baseline | `brierbook` Brier (Lower Better) | Strongest Baseline (FTL) | Margin (FTL - `brierbook`) | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| **Original Q1 (`det_sig` from true `y`, 18 cells)** | 0.0059 | **0.0045** | **`-0.0015`** (`-0.0022` to `-0.0010`, `-----`) | **Loss** (FTL won 18/18) |
+| **No-Oracle Panel (`r=0.12`, 5 seeds)** | 0.0659 | **0.0654** | **`-0.0005`** (`-0.0016` to `+0.0006`, `++---`) | **Tie** |
+| **No-Oracle Panel (15 cells, vs unweighted mean)** | **0.0646** | 0.0657 FTL / 0.0927 mean | `-0.0011` vs FTL / `+0.0281` vs mean | **Tie vs FTL** |
+
+**Scenario assumptions & honest takeaways:**
+- **Why FTL beat `brierbook` 18/18 in original Q1:** `det_sig` in `scalepan` Q1 was generated almost directly from true label `y` (`0.08` vs `0.94`), so simply trusting the single best judge so far locked onto `det_sig` without market shrinkage lag.
+- **On noisy panels without an oracle (`Panel B`):** When no single judge reads `y` directly, `brierbook` beats unweighted averaging (`0.0646` vs `0.0927`), while essentially tying Follow-the-Leader (`0.0646` vs `0.0657`, flipping sign `++---` across seeds).
+- **Assumptions:** Online weighting and clone discounting require settled ground-truth outcomes (otherwise use label-free `score_bts` / `score_rbts` with peer predictions).
 
 ## 30-Second Quickstart
 
