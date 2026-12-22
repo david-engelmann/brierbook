@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/brierbook"
 description = "Aggregate AI judge scores using Brier scoring, correlation discounting, and Bayesian Truth Serum"
 readme = "../../README.md"
